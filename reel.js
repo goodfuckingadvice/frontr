@@ -59,46 +59,84 @@
     { ini: 'HK', name: 'Hana Kimura', role: 'Hardware hacker', handle: 'hanakimura', by: 'Maya Lin', byIni: 'ML', circle: 'Hardware Club', tested: false },
   ];
 
-  function heroCard(d, idx) {
-    const m = REEL_META[idx % REEL_META.length];
-    const prof = `https://x.com/${m.handle}`;
-    const likes = Number(d.likes || 400);
-    const comments = Number(d.comments || 24);
-    const reposts = Number(d.reposts || 65);
-    return `<article class="card compact">
+  const CURATORS = [
+    { by: 'Chris Tarasovs', byIni: 'CT', circle: 'Design Engineers' },
+    { by: 'Charlie', byIni: 'CH', circle: 'Systems' },
+    { by: 'Sharon', byIni: 'SH', circle: 'AI Psychosis' },
+    { by: 'Sarah K', byIni: 'SK', circle: 'Indie Shippers' },
+    { by: 'Alex Chen', byIni: 'AC', circle: 'AI Psychosis' },
+    { by: 'Maya Lin', byIni: 'ML', circle: 'Hardware Club' },
+    { by: 'Tom Ross', byIni: 'TR', circle: 'Design Engineers' },
+  ];
+
+  function renderXCard({
+    ini, name, sub, copy, image, alt, tag, credit,
+    postUrl, projectUrl, detailIdx,
+    likes, comments, reposts, by, byIni, circle, tested,
+    compact = false, lazy = false,
+  }) {
+    const mediaInner = `<img src="${esc(image)}" alt="${esc(alt)}"${lazy ? ' loading="lazy"' : ''} />
+        ${tag ? `<span class="tag">${esc(tag)}</span>` : ''}
+        ${credit ? `<span class="credit">${esc(credit)}</span>` : ''}`;
+    const mediaEl = detailIdx != null
+      ? `<div class="media" data-hero-detail="${detailIdx}" tabindex="0" role="button" aria-label="Inspect ${esc(alt)}">${mediaInner}</div>`
+      : `<a class="media" href="${esc(postUrl)}" target="_blank" rel="noopener" aria-label="${esc(alt)}">${mediaInner}</a>`;
+
+    return `<article class="card${compact ? ' compact' : ''}">
       <div class="c-head">
-        <a class="c-author" href="${prof}" target="_blank" rel="noopener">
-          <span class="ava">${esc(m.ini)}</span>
-          <span><span class="c-name">${esc(m.name)}</span><span class="c-sub">${esc(m.role)} · @${esc(m.handle)}</span></span>
+        <a class="c-author" href="${esc(postUrl)}" target="_blank" rel="noopener">
+          <span class="ava">${esc(ini)}</span>
+          <span><span class="c-name">${esc(name)}</span><span class="c-sub">${esc(sub)}</span></span>
         </a>
         <div class="c-icons">
-          <a class="icon-btn" href="${prof}" target="_blank" rel="noopener" aria-label="View @${esc(m.handle)} on X">${ICON.x}</a>
+          ${projectUrl ? `<a class="icon-btn" href="${esc(projectUrl)}" target="_blank" rel="noopener" aria-label="Try project">${ICON.ext}</a>` : ''}
+          <a class="icon-btn" href="${esc(postUrl)}" target="_blank" rel="noopener" aria-label="View ${esc(name)} on X">${ICON.x}</a>
         </div>
       </div>
-      <p class="c-copy">${esc(d.title)}. ${esc(d.note)}</p>
-      <div class="media" data-hero-detail="${idx}" tabindex="0" role="button" aria-label="Inspect ${esc(d.title)}">
-        <img src="${esc(d.image)}" alt="${esc(d.alt || d.title)}" />
-        ${d.tag ? `<span class="tag">${esc(d.tag)}</span>` : ''}
-        ${d.credit ? `<span class="credit">${esc(d.credit)}</span>` : ''}
-      </div>
+      <p class="c-copy">${esc(copy)}</p>
+      ${mediaEl}
       <div class="c-stats">
         <div class="rx">
           <span class="rx-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span>${esc(m.by)} and <span class="n" data-n="${likes}">${likes.toLocaleString('en-GB')}</span> others</span>
+          <span>${esc(by)} and <span class="n" data-n="${likes}">${likes.toLocaleString('en-GB')}</span> others</span>
         </div>
         <span><span class="n" data-n="${comments}">${comments}</span> comments · <span class="n" data-n="${reposts}">${reposts}</span> reposts</span>
       </div>
       <div class="c-actions">
-        <a class="act" href="${prof}" target="_blank" rel="noopener">${ICON.like}<span>Like</span></a>
-        <a class="act" href="${prof}" target="_blank" rel="noopener">${ICON.comment}<span>Comment</span></a>
-        <a class="act" href="${prof}" target="_blank" rel="noopener">${ICON.repost}<span>Repost</span></a>
-        <a class="act" href="${prof}" target="_blank" rel="noopener">${ICON.send}<span>Send</span></a>
+        <a class="act" href="${esc(postUrl)}" target="_blank" rel="noopener">${ICON.like}<span>Like</span></a>
+        <a class="act" href="${esc(postUrl)}" target="_blank" rel="noopener">${ICON.comment}<span>Comment</span></a>
+        <a class="act" href="${esc(postUrl)}" target="_blank" rel="noopener">${ICON.repost}<span>Repost</span></a>
+        <a class="act" href="${esc(postUrl)}" target="_blank" rel="noopener">${ICON.send}<span>Send</span></a>
       </div>
       <div class="c-activity">
-        <a class="promoter" href="${prof}" target="_blank" rel="noopener"><span class="ava">${esc(m.byIni)}</span><span><strong>${esc(m.by)}</strong> spotted this · ${esc(m.circle)}</span></a>
-        ${m.tested ? `<span class="tested">Community tested</span>` : ''}
+        <a class="promoter" href="${esc(postUrl)}" target="_blank" rel="noopener"><span class="ava">${esc(byIni)}</span><span><strong>${esc(by)}</strong> spotted this · ${esc(circle)}</span></a>
+        ${tested ? `<span class="tested">Community tested</span>` : ''}
       </div>
     </article>`;
+  }
+
+  function heroCard(d, idx) {
+    const m = REEL_META[idx % REEL_META.length];
+    return renderXCard({
+      ini: m.ini,
+      name: m.name,
+      sub: `${m.role} · @${m.handle}`,
+      copy: `${d.title}. ${d.note}`,
+      image: d.image,
+      alt: d.alt || d.title,
+      tag: d.tag,
+      credit: d.credit,
+      postUrl: `https://x.com/${m.handle}`,
+      detailIdx: idx,
+      likes: Number(d.likes || 400),
+      comments: Number(d.comments || 24),
+      reposts: Number(d.reposts || 65),
+      by: m.by,
+      byIni: m.byIni,
+      circle: m.circle,
+      tested: m.tested,
+      compact: true,
+    });
   }
 
   const GLYPH = {
@@ -244,33 +282,41 @@
     return (clean.slice(0, 2) || 'XP').toUpperCase();
   };
 
+  const hashStr = (s) => {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+    return h >>> 0;
+  };
+
   function xPickCard(item) {
     const handle = String(item.author || '@x').replace(/^@/, '');
     const ini = initials(handle);
-    return `<article class="card">
-      <div class="c-head">
-        <a class="c-author" href="${esc(item.url)}" target="_blank" rel="noopener">
-          <span class="ava">${esc(ini)}</span>
-          <span>
-            <span class="c-name">@${esc(handle)}</span>
-            <span class="c-sub">${esc(item.category)} · ${esc(item.date || '2026')}</span>
-          </span>
-        </a>
-        <div class="c-icons">
-          <a class="icon-btn" href="${esc(item.url)}" target="_blank" rel="noopener" aria-label="View @${esc(handle)} on X">${ICON.x}</a>
-        </div>
-      </div>
-      <p class="c-copy">${esc(item.title)}</p>
-      <a class="media" href="${esc(item.url)}" target="_blank" rel="noopener" aria-label="${esc(item.alt || item.title)}">
-        <img src="${esc(item.image)}" alt="${esc(item.alt || item.title)}" loading="lazy" />
-        <span class="tag">${esc(item.category)}</span>
-      </a>
-      <div class="c-actions">
-        <a class="act" href="${esc(item.url)}" target="_blank" rel="noopener">${ICON.x}<span>View on X</span></a>
-        ${item.project ? `<a class="act" href="${esc(item.project)}" target="_blank" rel="noopener">${ICON.ext}<span>Try sketch</span></a>` : ''}
-        <span class="act" style="margin-left:auto;color:var(--grey);font-family:var(--mono);font-size:11px">${esc(item.price || 'Open')}</span>
-      </div>
-    </article>`;
+    const h = hashStr(item.url || item.title || handle);
+    const curator = CURATORS[h % CURATORS.length];
+    const likes = 180 + (h % 820);
+    const comments = 12 + ((h >> 4) % 58);
+    const reposts = 28 + ((h >> 8) % 140);
+    const tested = (h % 3) === 0;
+    return renderXCard({
+      ini,
+      name: `@${handle}`,
+      sub: `${item.category} · ${item.date || '2026'}`,
+      copy: item.title,
+      image: item.image,
+      alt: item.alt || item.title,
+      tag: item.category,
+      postUrl: item.url,
+      projectUrl: item.project,
+      likes,
+      comments,
+      reposts,
+      by: curator.by,
+      byIni: curator.byIni,
+      circle: curator.circle,
+      tested,
+      compact: true,
+      lazy: true,
+    });
   }
 
   let collection = [];
