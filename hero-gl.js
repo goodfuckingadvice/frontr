@@ -1,6 +1,4 @@
 (() => {
-  const MOUTH_UV = [0.586, 0.486];
-
   function createHeroGL(canvas, bgEl, baseImgEl, reduced) {
     if (reduced || !canvas) return null;
     const gl = canvas.getContext('webgl', { alpha: true, antialias: true, powerPreference: 'high-performance' });
@@ -15,11 +13,8 @@
       varying vec2 v_grad;
       varying float v_depth;
       uniform vec2 u_imgSize;
-      uniform vec2 u_mouth;
-      uniform vec2 u_mouthScreen;
+      uniform vec2 u_center;
       uniform float u_zoom;
-      uniform vec2 u_layerOffset;
-      uniform float u_layerZ;
       uniform vec2 u_tilt;
       uniform float u_aspect;
       uniform float u_time;
@@ -29,20 +24,21 @@
         v_grad = a_grad;
         v_depth = a_depth;
 
-        float breath = sin(u_time * 1.45) * 0.004;
-        float sway = cos(u_time * 0.85) * 0.014;
-        float z = a_depth * 0.16 + u_layerZ;
-        vec2 screenPos = u_mouthScreen + (a_uv + u_layerOffset - u_mouth) * (u_imgSize * u_zoom);
-        screenPos.y += breath * (1.0 - smoothstep(0.2, 0.85, a_uv.y));
+        float breath = sin(u_time * 1.25) * 0.0025;
+        float sway = cos(u_time * 0.7) * 0.008;
+        float z = a_depth * 0.14;
+
+        vec2 screenPos = u_center + (a_uv - vec2(0.5, 0.5)) * (u_imgSize * u_zoom);
+        screenPos.y += breath * (1.0 - smoothstep(0.25, 0.9, a_uv.y));
         vec2 ndc = vec2(screenPos.x * 2.0 - 1.0, 1.0 - screenPos.y * 2.0);
 
-        float rx = u_tilt.y * 0.13 + sin(u_time * 1.1) * 0.012;
-        float ry = u_tilt.x * 0.18 + sway;
+        float rx = u_tilt.y * 0.09 + sin(u_time * 0.95) * 0.008;
+        float ry = u_tilt.x * 0.12 + sway;
         float cx = cos(rx), sx = sin(rx);
         float cy = cos(ry), sy = sin(ry);
 
         vec3 p = vec3(ndc.x * u_aspect, ndc.y, z);
-        vec3 pivot = vec3((u_mouthScreen.x * 2.0 - 1.0) * u_aspect, 1.0 - u_mouthScreen.y * 2.0, 0.06);
+        vec3 pivot = vec3((u_center.x * 2.0 - 1.0) * u_aspect, 1.0 - u_center.y * 2.0, 0.05);
         p -= pivot;
         float px1 = p.x * cy + p.z * sy;
         float pz1 = -p.x * sy + p.z * cy;
@@ -50,7 +46,7 @@
         float pz2 = p.y * sx + pz1 * cx;
         p = vec3(px1, py2, pz2) + pivot;
 
-        float persp = 1.0 / (1.0 - p.z * 0.52);
+        float persp = 1.0 / (1.0 - p.z * 0.45);
         gl_Position = vec4((p.x / u_aspect) * persp, p.y * persp, 0.0, 1.0);
       }`;
 
@@ -60,55 +56,88 @@
       varying vec2 v_grad;
       varying float v_depth;
       uniform sampler2D u_tex;
-      uniform float u_mode;
-      uniform vec2 u_mouth;
-      uniform float u_mouthOpen;
-      uniform float u_pulse;
       uniform vec2 u_tilt;
       uniform float u_imgAspect;
       uniform float u_time;
 
       void main() {
-        if (u_mode < 0.5) {
-          // Pass 0: Smooth round 3D mouth cavity + portal glow behind head/jaw
-          vec2 md = (v_uv - vec2(u_mouth.x, u_mouth.y + u_mouthOpen * 0.014)) * vec2(u_imgAspect, 1.0);
-          float mr = length(md);
-          float openR = 0.014 + u_mouthOpen * 0.052;
-          float alpha = smoothstep(openR * 1.22, openR * 0.70, mr) * clamp(u_mouthOpen * 1.6, 0.0, 1.0);
-          if (alpha <= 0.002) discard;
-          float core = smoothstep(openR, 0.0, mr);
-          float glow = exp(-mr * 32.0) * (0.24 + u_pulse * 0.90);
-          vec3 col = vec3(0.015, 0.015, 0.018) * (1.0 - core * 0.4) + vec3(0.09, 0.77, 0.76) * glow * 0.80;
-          gl_FragColor = vec4(col, alpha);
-          return;
-        }
-
         vec4 texel = texture2D(u_tex, clamp(v_uv, 0.0, 1.0));
-        if (texel.a <= 0.01) discard;
+        float lum = max(texel.r, max(texel.g, texel.b));
 
-        // Smooth bottom edge vignette so bust melts cleanly into dark ground
-        float bottomFade = smoothstep(0.95, 0.81, v_uv.y);
-        float a = texel.a * bottomFade;
-        if (a <= 0.01) discard;
+        // Soft studio edge feathering so the bust sits naturally in the dark space
+        float edgeAlpha = smoothstep(0.025, 0.11, lum);
+        float bottomFade = smoothstep(0.96, 0.79, v_uv.y);
+        float sideFade = smoothstep(0.02, 0.14, v_uv.x) * smoothstep(0.98, 0.88, v_uv.x);
+        float a = edgeAlpha * bottomFade * sideFade;
+        if (a <= 0.005) discard;
 
-        // 3D normal-mapped key light + interactive teal rim light
-        vec3 n = normalize(vec3(-v_grad.x * 2.2, v_grad.y * 2.2, 1.0));
-        vec3 lightDir = normalize(vec3(-0.35 + u_tilt.x * 0.9, 0.55 - u_tilt.y * 0.7, 0.75));
+        // Subtle 3D relief lighting + cool teal rim light
+        vec3 n = normalize(vec3(-v_grad.x * 1.8, v_grad.y * 1.8, 1.0));
+        vec3 lightDir = normalize(vec3(-0.35 + u_tilt.x * 0.7, 0.50 - u_tilt.y * 0.5, 0.80));
         float ndotl = clamp(dot(n, lightDir), 0.0, 1.0);
-        float rim = pow(clamp(1.0 - n.z, 0.0, 1.0), 1.8) * (0.45 + 0.35 * sin(u_time * 1.3 + v_uv.y * 3.0));
-        vec3 col = texel.rgb * (0.86 + 0.20 * ndotl) + vec3(0.094, 0.768, 0.764) * rim * 0.24 * v_depth;
+        float rim = pow(clamp(1.0 - n.z, 0.0, 1.0), 2.0) * (0.35 + 0.20 * sin(u_time * 1.1 + v_uv.y * 2.5));
+        vec3 col = texel.rgb * (0.88 + 0.16 * ndotl) + vec3(0.094, 0.768, 0.764) * rim * 0.18 * v_depth;
 
-        // Dynamic specular reflection sweep across both round sunglasses lenses
+        // Subtle specular reflection across both round sunglasses lenses
         vec2 l1 = (v_uv - vec2(0.548, 0.356)) * vec2(u_imgAspect, 1.0);
         vec2 l2 = (v_uv - vec2(0.635, 0.354)) * vec2(u_imgAspect, 1.0);
         float inLens = max(smoothstep(0.044, 0.036, length(l1)), smoothstep(0.044, 0.036, length(l2)));
-        if (inLens > 0.01 && u_mode > 1.5) {
-          float diag = (v_uv.x - 0.59) * 1.4 + (v_uv.y - 0.355) * 0.9 - u_tilt.x * 0.16 + u_tilt.y * 0.08;
-          float sheen = exp(-diag * diag * 420.0) * 0.32;
+        if (inLens > 0.01) {
+          float diag = (v_uv.x - 0.59) * 1.4 + (v_uv.y - 0.355) * 0.9 - u_tilt.x * 0.14 + u_tilt.y * 0.06;
+          float sheen = exp(-diag * diag * 420.0) * 0.26;
           col += vec3(0.75, 0.96, 0.96) * sheen * inLens;
         }
 
         gl_FragColor = vec4(col, a);
+      }`;
+
+    // Atmospheric background quad shader (subtle studio glow + floating dust motes)
+    const bgVsSrc = `
+      precision mediump float;
+      attribute vec2 a_pos;
+      varying vec2 v_pos;
+      void main() {
+        v_pos = a_pos * 0.5 + 0.5;
+        gl_Position = vec4(a_pos, 0.0, 1.0);
+      }`;
+
+    const bgFsSrc = `
+      precision mediump float;
+      varying vec2 v_pos;
+      uniform vec2 u_center;
+      uniform float u_time;
+      uniform float u_aspect;
+      uniform float u_light;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+
+      void main() {
+        vec3 base = u_light > 0.5 ? vec3(0.984, 0.980, 0.969) : vec3(0.031, 0.027, 0.024);
+        vec2 d = (v_pos - vec2(u_center.x + 0.05, u_center.y)) * vec2(u_aspect, 1.0);
+        float halo = exp(-dot(d, d) * 3.8);
+        vec3 glowCol = u_light > 0.5 ? vec3(0.05, 0.43, 0.43) : vec3(0.094, 0.768, 0.764);
+        vec3 col = base + glowCol * halo * (u_light > 0.5 ? 0.05 : 0.085);
+
+        // Soft drifting dust motes in the dark studio space
+        for (int i = 0; i < 18; i++) {
+          float fi = float(i);
+          float rx = hash(vec2(fi, 1.3));
+          float ry = hash(vec2(fi, 7.9));
+          float spd = 0.012 + hash(vec2(fi, 3.7)) * 0.018;
+          vec2 mp = vec2(
+            fract(rx + sin(u_time * 0.25 + fi) * 0.02),
+            fract(ry - u_time * spd)
+          );
+          vec2 md = (v_pos - mp) * vec2(u_aspect, 1.0);
+          float r = length(md);
+          float size = 0.0018 + hash(vec2(fi, 5.1)) * 0.0022;
+          float mote = smoothstep(size * 2.2, 0.0, r) * (0.12 + 0.14 * sin(u_time * 1.4 + fi * 2.1));
+          col += mix(vec3(0.85, 0.83, 0.80), glowCol, hash(vec2(fi, 9.2)) > 0.65 ? 1.0 : 0.0) * mote;
+        }
+
+        gl_FragColor = vec4(col, 1.0);
       }`;
 
     const compile = (type, src) => {
@@ -117,17 +146,27 @@
       gl.compileShader(s);
       return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
     };
-    const vs = compile(gl.VERTEX_SHADER, vsSrc);
-    const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
-    if (!vs || !fs) return null;
+    const link = (v, f) => {
+      const vs = compile(gl.VERTEX_SHADER, v);
+      const fs = compile(gl.FRAGMENT_SHADER, f);
+      if (!vs || !fs) return null;
+      const p = gl.createProgram();
+      gl.attachShader(p, vs);
+      gl.attachShader(p, fs);
+      gl.linkProgram(p);
+      return gl.getProgramParameter(p, gl.LINK_STATUS) ? p : null;
+    };
 
-    const prog = gl.createProgram();
-    gl.attachShader(prog, vs);
-    gl.attachShader(prog, fs);
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
-    gl.useProgram(prog);
+    const prog = link(vsSrc, fsSrc);
+    const bgProg = link(bgVsSrc, bgFsSrc);
+    if (!prog || !bgProg) return null;
 
+    // Background quad
+    const quadBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+    // 64x64 relief mesh
     const GRID = 64;
     const verts = (GRID + 1) * (GRID + 1);
     const uvs = new Float32Array(verts * 2);
@@ -157,29 +196,23 @@
     const uvBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
     gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
-    const aUv = gl.getAttribLocation(prog, 'a_uv');
-    gl.enableVertexAttribArray(aUv);
-    gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 0, 0);
 
     const depthBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, depthBuf);
     gl.bufferData(gl.ARRAY_BUFFER, depths, gl.STATIC_DRAW);
-    const aDepth = gl.getAttribLocation(prog, 'a_depth');
-    gl.enableVertexAttribArray(aDepth);
-    gl.vertexAttribPointer(aDepth, 1, gl.FLOAT, false, 0, 0);
 
     const gradBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, gradBuf);
     gl.bufferData(gl.ARRAY_BUFFER, grads, gl.STATIC_DRAW);
-    const aGrad = gl.getAttribLocation(prog, 'a_grad');
-    gl.enableVertexAttribArray(aGrad);
-    gl.vertexAttribPointer(aGrad, 2, gl.FLOAT, false, 0, 0);
 
     const idxBuf = gl.createBuffer();
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
 
-    const buildDepthFromImg = (img) => {
+    let tex = null;
+    let ready = false;
+
+    const initFromImg = (img) => {
       try {
         const dw = GRID + 1, dh = GRID + 1;
         const oc = document.createElement('canvas');
@@ -194,11 +227,11 @@
           const b = pxData[i * 4 + 2] / 255;
           const lum = 0.299 * r + 0.587 * g + 0.114 * b;
           const u = uvs[i * 2], v = uvs[i * 2 + 1];
-          const dx = (u - 0.56) * 1.2, dy = (v - 0.50) * 1.05;
-          const bustMask = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) * 1.35);
-          const faceDx = (u - 0.59) / 0.14, faceDy = (v - 0.42) / 0.16;
-          const faceBump = Math.max(0, 1 - (faceDx * faceDx + faceDy * faceDy)) * 0.45;
-          raw[i] = (lum * 0.72 + 0.28) * bustMask + faceBump;
+          const dx = (u - 0.58) * 1.15, dy = (v - 0.50) * 1.0;
+          const bustMask = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) * 1.3);
+          const faceDx = (u - 0.59) / 0.14, faceDy = (v - 0.40) / 0.16;
+          const faceBump = Math.max(0, 1 - (faceDx * faceDx + faceDy * faceDy)) * 0.42;
+          raw[i] = (lum * 0.7 + 0.3) * bustMask + faceBump;
         }
         for (let y = 0; y < dh; y++) {
           for (let x = 0; x < dw; x++) {
@@ -217,81 +250,57 @@
             const xl = Math.max(0, x - 1), xr = Math.min(dw - 1, x + 1);
             const yu = Math.max(0, y - 1), yd = Math.min(dh - 1, y + 1);
             const idx = (y * dw + x) * 2;
-            grads[idx] = (depths[y * dw + xr] - depths[y * dw + xl]) * 6.0;
-            grads[idx + 1] = (depths[yd * dw + x] - depths[yu * dw + x]) * 6.0;
+            grads[idx] = (depths[y * dw + xr] - depths[y * dw + xl]) * 5.0;
+            grads[idx + 1] = (depths[yd * dw + x] - depths[yu * dw + x]) * 5.0;
           }
         }
         gl.bindBuffer(gl.ARRAY_BUFFER, depthBuf);
         gl.bufferData(gl.ARRAY_BUFFER, depths, gl.STATIC_DRAW);
         gl.bindBuffer(gl.ARRAY_BUFFER, gradBuf);
         gl.bufferData(gl.ARRAY_BUFFER, grads, gl.STATIC_DRAW);
-      } catch (_) {}
-    };
 
-    const loadTex = (src) => new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        const tex = gl.createTexture();
+        tex = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-        resolve(tex);
-      };
-      img.onerror = () => resolve(null);
-      img.src = src;
-    });
 
-    let layers = null;
-    let ready = false;
-    Promise.all([
-      loadTex('media/statue-head.png'),
-      loadTex('media/statue-jaw.png'),
-      loadTex('media/statue-cup.png'),
-    ]).then(([head, jaw, cup]) => {
-      if (!head || !jaw || !cup) return;
-      if (baseImgEl.complete && baseImgEl.naturalWidth) buildDepthFromImg(baseImgEl);
-      else baseImgEl.addEventListener('load', () => buildDepthFromImg(baseImgEl), { once: true });
-      layers = { head, jaw, cup };
-      ready = true;
-      bgEl.classList.add('gl-ready');
-    });
+        ready = true;
+        bgEl.classList.add('gl-ready');
+      } catch (_) {}
+    };
+
+    const bustImg = new Image();
+    bustImg.onload = () => initFromImg(bustImg);
+    bustImg.src = baseImgEl.getAttribute('src') || 'media/hero-statue.jpg';
 
     const loc = {
+      aUv: gl.getAttribLocation(prog, 'a_uv'),
+      aDepth: gl.getAttribLocation(prog, 'a_depth'),
+      aGrad: gl.getAttribLocation(prog, 'a_grad'),
       imgSize: gl.getUniformLocation(prog, 'u_imgSize'),
-      mouth: gl.getUniformLocation(prog, 'u_mouth'),
-      mouthScreen: gl.getUniformLocation(prog, 'u_mouthScreen'),
+      center: gl.getUniformLocation(prog, 'u_center'),
       zoom: gl.getUniformLocation(prog, 'u_zoom'),
-      layerOffset: gl.getUniformLocation(prog, 'u_layerOffset'),
-      layerZ: gl.getUniformLocation(prog, 'u_layerZ'),
       tilt: gl.getUniformLocation(prog, 'u_tilt'),
       aspect: gl.getUniformLocation(prog, 'u_aspect'),
-      mode: gl.getUniformLocation(prog, 'u_mode'),
-      mouthOpen: gl.getUniformLocation(prog, 'u_mouthOpen'),
-      pulse: gl.getUniformLocation(prog, 'u_pulse'),
       imgAspect: gl.getUniformLocation(prog, 'u_imgAspect'),
       time: gl.getUniformLocation(prog, 'u_time'),
     };
-    gl.uniform2f(loc.mouth, MOUTH_UV[0], MOUTH_UV[1]);
-
-    const drawLayer = (tex, mode, ox, oy, oz) => {
-      if (tex) {
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-      }
-      gl.uniform1f(loc.mode, mode);
-      gl.uniform2f(loc.layerOffset, ox, oy);
-      gl.uniform1f(loc.layerZ, oz);
-      gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
+    const bgLoc = {
+      aPos: gl.getAttribLocation(bgProg, 'a_pos'),
+      center: gl.getUniformLocation(bgProg, 'u_center'),
+      time: gl.getUniformLocation(bgProg, 'u_time'),
+      aspect: gl.getUniformLocation(bgProg, 'u_aspect'),
+      light: gl.getUniformLocation(bgProg, 'u_light'),
     };
 
     const t0 = performance.now();
     return {
       isReady: () => ready,
       render(state) {
-        if (!ready || !layers) return;
+        if (!ready || !tex) return;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
         const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
@@ -300,35 +309,52 @@
           canvas.height = h;
           gl.viewport(0, 0, w, h);
         }
-        const light = document.documentElement.dataset.theme === 'light';
+        const aspect = w / Math.max(1, h);
+        const now = (performance.now() - t0) * 0.001;
+        const light = document.documentElement.dataset.theme === 'light' ? 1.0 : 0.0;
+
         gl.disable(gl.DEPTH_TEST);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-        gl.clearColor(light ? 251 / 255 : 8 / 255, light ? 250 / 255 : 7 / 255, light ? 247 / 255 : 6 / 255, 1.0);
-        gl.clear(gl.COLOR_BUFFER_BIT);
+
+        // 1. Studio atmosphere + floating motes
+        gl.useProgram(bgProg);
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+        gl.enableVertexAttribArray(bgLoc.aPos);
+        gl.vertexAttribPointer(bgLoc.aPos, 2, gl.FLOAT, false, 0, 0);
+        gl.uniform2f(bgLoc.center, state.centerX, state.centerY);
+        gl.uniform1f(bgLoc.time, now);
+        gl.uniform1f(bgLoc.aspect, aspect);
+        gl.uniform1f(bgLoc.light, light);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        // 2. Unified 3D bust mesh
+        gl.useProgram(prog);
+        gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
+        gl.enableVertexAttribArray(loc.aUv);
+        gl.vertexAttribPointer(loc.aUv, 2, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, depthBuf);
+        gl.enableVertexAttribArray(loc.aDepth);
+        gl.vertexAttribPointer(loc.aDepth, 1, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gradBuf);
+        gl.enableVertexAttribArray(loc.aGrad);
+        gl.vertexAttribPointer(loc.aGrad, 2, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
 
         gl.uniform2f(loc.imgSize, state.baseW, state.baseH);
-        gl.uniform2f(loc.mouthScreen, state.mouthX, state.mouthY);
+        gl.uniform2f(loc.center, state.centerX, state.centerY);
         gl.uniform1f(loc.zoom, state.zoom);
         gl.uniform2f(loc.tilt, state.tiltX, state.tiltY);
-        gl.uniform1f(loc.aspect, w / Math.max(1, h));
-        gl.uniform1f(loc.mouthOpen, state.mouthOpen);
-        gl.uniform1f(loc.pulse, state.pulse);
+        gl.uniform1f(loc.aspect, aspect);
         gl.uniform1f(loc.imgAspect, state.imgAspect);
-        gl.uniform1f(loc.time, (performance.now() - t0) * 0.001);
-
-        const open = state.mouthOpen;
-        // 1. Round mouth cavity behind the jaw & mustache
-        drawLayer(null, 0.0, 0.0, 0.0, -0.02);
-        // 2. Jaw & beard drops smoothly without stretching
-        drawLayer(layers.jaw, 1.0, 0.0, open * 0.040, open * 0.020);
-        // 3. Upper head, sunglasses & shoulders (mode 2.0 enables lens sheen)
-        drawLayer(layers.head, 2.0, 0.0, 0.0, 0.0);
-        // 4. Cup, hand & straw lowers smoothly out of the way
-        drawLayer(layers.cup, 1.0, -open * 0.022, open * 0.048, open * 0.035);
+        gl.uniform1f(loc.time, now);
+        gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
       },
     };
   }
 
-  window.FrontrHeroGL = { createHeroGL, MOUTH_UV };
+  window.FrontrHeroGL = { createHeroGL };
 })();

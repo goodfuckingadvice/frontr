@@ -178,8 +178,6 @@
     like?.classList.remove('hit'); void like?.offsetWidth; like?.classList.add('hit');
   };
 
-  const MOUTH_UV = (window.FrontrHeroGL && window.FrontrHeroGL.MOUTH_UV) || [0.586, 0.486];
-
   let heroPosts = [];
   function initHeroDeck(posts) {
     heroPosts = posts;
@@ -187,7 +185,6 @@
     const stage = document.getElementById('stage');
     const deck = document.getElementById('deck');
     const segsEl = document.getElementById('segs');
-    const nowEl = document.getElementById('now');
     const bgEl = stage.querySelector('.bg');
     const bgImg = bgEl.querySelector('img');
     const heroGl = window.FrontrHeroGL ? window.FrontrHeroGL.createHeroGL(document.getElementById('heroGl'), bgEl, bgImg, reduced) : null;
@@ -214,15 +211,8 @@
 
     stage.style.height = `calc(100svh + ${N * 42}svh)`;
 
-    const nowHTML = (i) => {
-      if (i >= N) return `<span class="t"><strong>That's this week.</strong> Scroll down for all 50 Featured Picks.</span>`;
-      const m = REEL_META[i % REEL_META.length];
-      return `<span class="ava">${esc(m.ini)}</span><span class="t"><strong>${esc(m.name)}</strong> · ${esc(posts[i].tag || 'X build')}</span>`;
-    };
-
     let shown = -1;
     let px = 0, py = 0, tx = 0, ty = 0;
-    let mouthPulse = 0;
     if (finePointer && !reduced) {
       addEventListener('pointermove', (e) => { tx = e.clientX / innerWidth - 0.5; ty = e.clientY / innerHeight - 0.5; });
     }
@@ -239,7 +229,6 @@
 
         px = lerp(px, tx, 0.06);
         py = lerp(py, ty, 0.06);
-        mouthPulse = Math.max(0, mouthPulse * 0.92 - 0.004);
 
         const imgAspect = bgImg.naturalWidth && bgImg.naturalHeight ? bgImg.naturalWidth / bgImg.naturalHeight : 4 / 3;
         const canvasAspect = pinW / Math.max(1, pinH);
@@ -247,21 +236,15 @@
         const baseW = baseH * (imgAspect / canvasAspect);
         const restCx = mobile ? 0.44 : 0.43;
         const restCy = mobile ? 0.36 : 0.50;
-        const mouthRestX = restCx + (MOUTH_UV[0] - 0.5) * baseW;
-        const mouthRestY = restCy + (MOUTH_UV[1] - 0.5) * baseH;
 
-        const focus = smooth(range(p, 0.06, 0.85));
-        const zoom = lerp(1.0, mobile ? 1.95 : 2.65, smooth(range(p, 0.04, 0.96)));
-        const focusX = mobile ? 0.50 : 0.46;
-        const focusY = mobile ? 0.32 : 0.47;
-        const mouthX = lerp(mouthRestX, focusX, focus) - px * 0.012;
-        const mouthY = lerp(mouthRestY, focusY, focus) - py * 0.010;
-        const mouthOpen = clamp(smooth(range(p, 0.04, 0.45)) * 0.65 + mouthPulse * 0.55 + smooth(range(p, 0.82, 1.0)) * 0.6, 0, 1.25);
+        const zoom = lerp(1.0, mobile ? 1.08 : 1.14, smooth(p));
+        const centerX = restCx - px * 0.015;
+        const centerY = restCy - py * 0.012 - p * 0.025;
 
         if (heroGl && heroGl.isReady()) {
-          const tiltX = px * 0.9 + Math.sin(p * Math.PI * 1.5) * 0.12;
-          const tiltY = py * 0.9 - smooth(range(p, 0.05, 0.85)) * 0.14;
-          heroGl.render({ baseW, baseH, mouthX, mouthY, zoom, mouthOpen, pulse: mouthPulse, tiltX, tiltY, imgAspect });
+          const tiltX = px * 0.85 + Math.sin(p * Math.PI) * 0.14;
+          const tiltY = py * 0.85 - p * 0.10;
+          heroGl.render({ baseW, baseH, centerX, centerY, zoom, tiltX, tiltY, imgAspect });
         } else {
           bgImg.style.transform = `translate(calc(-50% + ${-px * 18}px), calc(-50% + ${-py * 12 - p * 30}px)) scale(${zoom})`;
         }
@@ -270,64 +253,30 @@
           stageFade.style.opacity = String(smooth(range(p, 0.88, 1.0)));
         }
 
-        // Compute mouth offset relative to deck center so cards emerge directly out of his round mouth
-        const deckRect = deck.getBoundingClientRect();
-        const pinRect = pin.getBoundingClientRect();
-        const mouthPxX = pinRect.left + mouthX * pinW;
-        const mouthPxY = pinRect.top + mouthY * pinH;
-        const deckCx = deckRect.left + deckRect.width * 0.5;
-        const deckCy = deckRect.top + deckRect.height * 0.5;
-        const fromMouthX = mouthPxX - deckCx;
-        const fromMouthY = mouthPxY - deckCy;
-
-        const q = range(p, 0.02, 0.92) * N;
+        const q = range(p, 0.02, 0.95) * N;
         cards.forEach((el, i) => {
           const d = i - q;
-          let o = 0, z = 100 - i, txPx = 0, tyPx = 0, sc = 1, rot = 0, rxDeg = 0, ryDeg = 0;
-
-          if (d > 0 && d <= 1.25) {
-            // Emerging in 3D out of the statue's round mouth into the showcase slot
-            const t = smooth(clamp(1.0 - d / 1.25));
-            const arc = Math.sin(t * Math.PI) * (mobile ? -18 : -28);
-            txPx = lerp(fromMouthX, 0, t);
-            tyPx = lerp(fromMouthY, 0, t) + arc;
-            sc = lerp(0.06, 1.0, easeOutCubic(t));
-            rot = lerp((i % 2 ? 9 : -9), 0, t);
-            ryDeg = lerp(-24, 0, easeOutCubic(t));
-            rxDeg = lerp(14, 0, easeOutCubic(t));
-            o = smooth(range(t, 0.04, 0.40));
-            z = 120 + (N - i);
-          } else if (d <= 0 && d > -1.75) {
-            // Drifting forward/aside in 3D after emerging so 2-3 cards stay visible in flow
-            const t = easeOutCubic(clamp(-d / 1.75));
+          let o = 1, z;
+          if (d < 0) {
+            const t = easeOutCubic(clamp(-d));
             const dir = i % 2 ? 1 : -1;
-            o = 1 - range(-d, mobile ? 0.55 : 0.75, 1.75);
+            o = 1 - range(-d, mobile ? 0.35 : 0.55, 1);
             z = 200 + i;
-            if (mobile) {
-              txPx = dir * t * deckRect.width * 1.1;
-              tyPx = -t * 28;
-              rot = dir * 8 * t;
-              ryDeg = dir * 14 * t;
-            } else {
-              txPx = dir * t * 36;
-              tyPx = -t * deckRect.height * 1.05;
-              rot = dir * 6 * t;
-              rxDeg = -10 * t;
-            }
-            sc = lerp(1.0, 0.88, t);
-          } else if (d > 1.25 && d <= 2.2) {
-            // Next card waiting deep inside the mouth
-            o = 0;
-            txPx = fromMouthX;
-            tyPx = fromMouthY;
-            sc = 0.05;
-            ryDeg = -24;
+            el.style.transform = mobile
+              ? `translate3d(${dir * t * 115}%, ${-t * 10}%, 0) rotate(${dir * 10 * t}deg)`
+              : `translate3d(${dir * t * 6}%, ${-t * 115}%, 0) rotate(${dir * 7 * t}deg)`;
+          } else {
+            const k = Math.min(d, 4);
+            const s = 1 - k * 0.05;
+            const y = k * 18;
+            const rot = ((i % 3) - 1) * 2.2 * Math.min(d, 1);
+            o = d > 3.6 ? 0 : 1 - Math.max(0, k - 2) * 0.35;
+            z = 100 - i;
+            el.style.transform = `translate3d(0, ${y}px, 0) scale(${s}) rotate(${rot}deg)`;
           }
-
-          el.style.transform = `translate3d(${txPx.toFixed(1)}px, ${tyPx.toFixed(1)}px, 0) rotateX(${rxDeg.toFixed(1)}deg) rotateY(${ryDeg.toFixed(1)}deg) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
           el.style.opacity = String(o);
           el.style.zIndex = String(z);
-          const top = d >= -0.45 && d < 0.55;
+          const top = d >= -0.5 && d < 0.5;
           el.setAttribute('aria-hidden', top ? 'false' : 'true');
           el.inert = !top;
         });
@@ -337,9 +286,6 @@
         if (top !== shown) {
           const first = shown === -1;
           shown = top;
-          if (!first) mouthPulse = 1.0;
-          if (first || reduced) nowEl.innerHTML = nowHTML(top);
-          else { nowEl.classList.add('swap'); setTimeout(() => { nowEl.innerHTML = nowHTML(shown); nowEl.classList.remove('swap'); }, 180); }
           if (top < N) setTimeout(() => celebrate(cards[top], Number(posts[top].likes || 500)), first ? 450 : 120);
         }
       }
