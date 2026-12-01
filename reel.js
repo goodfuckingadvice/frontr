@@ -4,6 +4,12 @@ select('#themeBtn').onclick = () => {
   theme.dataset.theme = theme.dataset.theme === 'dark' ? 'light' : 'dark';
 };
 
+select('.watch-next').onclick = () => {
+  const track = select('.watch-track');
+  const end = track.scrollLeft + track.clientWidth >= track.scrollWidth - 2;
+  track.scrollTo({ left: end ? 0 : track.scrollLeft + track.clientWidth * 0.8 });
+};
+
 function readPost(entry) {
   const match = /^https:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/(?:([a-z0-9_]{1,15})|i\/web)\/status\/(\d+)\/?(?:[?#].*)?$/i.exec(entry.url);
   if (!match) throw new Error('Expected an X post URL');
@@ -32,7 +38,7 @@ function sourceLink(post, text, style) {
 
 function card(post, compact) {
   const article = element('article', compact ? 'card compact' : 'card');
-  if (!post.url) article.append(element('span', 'eyebrow', 'Demo build'));
+  if (!post.url) article.append(element('span', 'eyebrow', ['Demo build', post.tag].filter(Boolean).join(' · ')));
   article.append(element('h3', 'c-name', post.title || post.author));
   if (post.note) article.append(element('p', 'c-copy', post.note));
   if (post.image) {
@@ -43,6 +49,11 @@ function card(post, compact) {
     link.append(image);
     if (post.credit) link.append(element('span', 'credit', post.credit));
     article.append(link);
+  }
+  if (!post.url && Number.isInteger(post.likes)) {
+    const stats = element('div', 'c-stats');
+    stats.append(element('span', '', 'Demo reactions'), element('span', '', post.likes + ' likes · ' + post.comments + ' comments · ' + post.reposts + ' reposts'));
+    article.append(stats);
   }
   if (post.url) article.append(sourceLink(post, 'View original post ↗', 'source'));
   return article;
@@ -64,10 +75,6 @@ function showReel(posts) {
   const sizes = new ResizeObserver(measure);
   cards.forEach(c => sizes.observe(c));
   measure();
-
-  const authors = new Map(posts.filter(p => p.url).map(p => [p.author, p]));
-  select('#watchList').replaceChildren(...Array.from(authors.values(), p => sourceLink(p, p.author, 'chip')));
-  select('.watch').hidden = authors.size === 0;
 
   const stage = select('#stage');
   const segments = posts.map(() => {
@@ -107,7 +114,7 @@ function showReel(posts) {
   let opener;
   function renderList() {
     const query = search.value.trim().toLowerCase();
-    const matches = posts.filter(p => [p.title, p.author, p.note, p.url].join(' ').toLowerCase().includes(query));
+    const matches = posts.filter(p => [p.title, p.tag, p.author, p.note, p.url].join(' ').toLowerCase().includes(query));
     select('#grid').replaceChildren(...matches.map(p => card(p, false)));
     if (!matches.length) select('#grid').textContent = 'No matching posts.';
     select('#allCount').textContent = '· ' + matches.length;

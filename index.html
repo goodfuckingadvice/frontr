@@ -353,7 +353,12 @@ img { display: block; max-width: 100%; }
   .story { margin-top: 12px; }
   .view-all .avs .ava:nth-child(n+4) { display: none; }
   .now { display: none; }
-  .watch { display: none; }
+  .watch { position: static; height: 52px; gap: 6px; padding: 0 6px; }
+  .watch-label { padding: 0 6px; }
+  .watch-label b { font-size: 12px; }
+  .watch .chip { height: 44px; }
+  .stage__pin { height: auto; min-height: calc(100svh - var(--header)); }
+  .stage__grid { height: auto; }
   .stage__grid { padding-bottom: 0; }
   .deck { margin-bottom: 40px; }
   .sub, .ctas.hero-ctas { display: none; }
@@ -382,6 +387,7 @@ img { display: block; max-width: 100%; }
 .watch-track { overflow-x: auto; }
 .watch-list { animation: none; }
 .watch .chip { white-space: nowrap; }
+.watch-next { flex: 0 0 36px; height: 40px; color: var(--ink); font-size: 20px; }
 .segs { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
 @media (max-width: 860px) { .search { display: flex; } }
 </style>
@@ -433,6 +439,23 @@ img { display: block; max-width: 100%; }
             <a class="btn btn--line" href="#unit" data-scroll>About Frontr</a>
           </div>
         </div>
+        <aside class="watch" aria-label="People to watch">
+          <div class="watch-label"><b>People to watch</b></div>
+          <div class="watch-track">
+            <div class="watch-list">
+                <a class="chip" href="https://youtube.com/@Fireship" target="_blank" rel="noopener"><span class="ava" aria-hidden="true">FS</span><span><b class="chip-name">Fireship</b><span class="chip-meta">YouTube · @fireship</span></span></a>
+                <a class="chip" href="https://youtube.com/@christarasovs" target="_blank" rel="noopener"><span class="ava" aria-hidden="true">CT</span><span><b class="chip-name">Chris Tarasovs</b><span class="chip-meta">YouTube · @christarasovs</span></span></a>
+                <a class="chip" href="https://youtube.com/@t3dotgg" target="_blank" rel="noopener"><span class="ava" aria-hidden="true">TH</span><span><b class="chip-name">Theo</b><span class="chip-meta">YouTube · @t3dotgg</span></span></a>
+                <a class="chip" href="https://youtube.com/@juxtopposed" target="_blank" rel="noopener"><span class="ava" aria-hidden="true">JX</span><span><b class="chip-name">Juxtopposed</b><span class="chip-meta">YouTube · @juxtopposed</span></span></a>
+                <a class="chip" href="https://github.com/simonw" target="_blank" rel="noopener"><span class="ava" aria-hidden="true">SW</span><span><b class="chip-name">Simon Willison</b><span class="chip-meta">GitHub · @simonw</span></span></a>
+                <a class="chip" href="https://youtube.com/@whosajid" target="_blank" rel="noopener"><span class="ava" aria-hidden="true">SJ</span><span><b class="chip-name">Sajid</b><span class="chip-meta">YouTube · @whosajid</span></span></a>
+                <a class="chip" href="https://x.com/emilkowalski_" target="_blank" rel="noopener"><span class="ava" aria-hidden="true">EK</span><span><b class="chip-name">Emil Kowalski</b><span class="chip-meta">X · @emilkowalski_</span></span></a>
+                <a class="chip" href="https://youtube.com/@mattpocockuk" target="_blank" rel="noopener"><span class="ava" aria-hidden="true">MP</span><span><b class="chip-name">Matt Pocock</b><span class="chip-meta">YouTube · @mattpocockuk</span></span></a>
+                <a class="chip" href="https://x.com/rauno" target="_blank" rel="noopener"><span class="ava" aria-hidden="true">RF</span><span><b class="chip-name">Rauno Freiberg</b><span class="chip-meta">X · @rauno</span></span></a>
+            </div>
+          </div>
+          <button type="button" class="watch-next" aria-label="Scroll through recommended profiles">→</button>
+        </aside>
         <p id="reelStatus" role="status">Loading the reel…</p>
         <div class="deck-col" hidden>
           <div class="deck" id="deck"></div>
@@ -445,10 +468,7 @@ img { display: block; max-width: 100%; }
           </div>
         </div>
       </div>
-      <aside class="watch" hidden aria-label="People to watch">
-        <div class="watch-label"><b>People to watch</b><span>Featured authors</span></div>
-        <div class="watch-track"><div class="watch-list" id="watchList"></div></div>
-      </aside>
+
     </div>
   </section>
 

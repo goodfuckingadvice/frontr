@@ -4,69 +4,109 @@
     "note": "Nested menus keep their place when you change direction halfway through a shortcut.",
     "image": "media/card-keyboard.jpg",
     "alt": "Keyboard",
-    "credit": "Photo Jessica Lam"
+    "credit": "Photo Jessica Lam",
+    "tag": "Interaction",
+    "likes": 704,
+    "comments": 42,
+    "reposts": 118
   },
   {
     "title": "Booting a RISC-V board",
     "note": "A firmware walkthrough follows the first instructions from reset to a working Rust program.",
     "image": "media/card-circuit.jpg",
     "alt": "Circuit board",
-    "credit": "Photo Alexandre Debiève"
+    "credit": "Photo Alexandre Debiève",
+    "tag": "Firmware",
+    "likes": 466,
+    "comments": 31,
+    "reposts": 72
   },
   {
     "title": "Inside a solo deployment",
     "note": "A screen-share concept follows a small app from a laptop to a running server.",
     "image": "media/card-mic.jpg",
     "alt": "Microphone",
-    "credit": "Photo via Unsplash"
+    "credit": "Photo via Unsplash",
+    "tag": "Frontr interview",
+    "likes": 912,
+    "comments": 64,
+    "reposts": 153
   },
   {
     "title": "An audio scrubber with weight",
     "note": "Drag through a track and feel the handle settle into its nearest cue point.",
     "image": "media/card-teardown.jpg",
     "alt": "Hardware detail",
-    "credit": "Photo via Unsplash"
+    "credit": "Photo via Unsplash",
+    "tag": "Hardware feel",
+    "likes": 518,
+    "comments": 29,
+    "reposts": 84
   },
   {
     "title": "Can an agent fix a flaky test?",
     "note": "A benchmark idea separates fixes to the underlying bug from changes that merely silence the test.",
     "image": "media/card-darkcode.jpg",
     "alt": "Code on a screen",
-    "credit": "Photo via Unsplash"
+    "credit": "Photo via Unsplash",
+    "tag": "Agents",
+    "likes": 803,
+    "comments": 57,
+    "reposts": 140
   },
   {
     "title": "A smaller music player",
     "note": "A desktop player pares its interface down to the queue and the track playing now.",
     "image": "media/card-keys.jpg",
     "alt": "Keyboard detail",
-    "credit": "Photo via Unsplash"
+    "credit": "Photo via Unsplash",
+    "tag": "Teardown",
+    "likes": 645,
+    "comments": 38,
+    "reposts": 92
   },
   {
     "title": "A second opinion in the terminal",
     "note": "Pipe a failed command to a local model and inspect its suggestion before running anything.",
     "image": "media/card-nightdesk.jpg",
     "alt": "Desk at night",
-    "credit": "Photo via Unsplash"
+    "credit": "Photo via Unsplash",
+    "tag": "CLI",
+    "likes": 421,
+    "comments": 19,
+    "reposts": 67
   },
   {
     "title": "Shortcuts that document themselves",
     "note": "A single list of commands powers both keyboard shortcuts and their on-screen guide.",
     "image": "media/card-keychron.jpg",
     "alt": "Mechanical keyboard",
-    "credit": "Photo Chris J. Davis"
+    "credit": "Photo Chris J. Davis",
+    "tag": "Keyboard",
+    "likes": 389,
+    "comments": 22,
+    "reposts": 51
   },
   {
     "title": "Reading SQLite at the edge",
     "note": "A local replica answers reads while a background process catches up with the primary.",
     "image": "media/card-servers.jpg",
     "alt": "Server racks",
-    "credit": "Photo Taylor Vick"
+    "credit": "Photo Taylor Vick",
+    "tag": "Rust",
+    "likes": 538,
+    "comments": 24,
+    "reposts": 79
   },
   {
     "title": "A desk light for CI",
     "note": "A circuit board turns the latest build result into a light you can see across the room.",
     "image": "media/card-pcb.jpg",
     "alt": "Printed circuit board",
-    "credit": "Photo via Unsplash"
+    "credit": "Photo via Unsplash",
+    "tag": "Hardware",
+    "likes": 612,
+    "comments": 46,
+    "reposts": 98
   }
 ]
