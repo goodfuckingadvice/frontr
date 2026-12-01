@@ -32,17 +32,19 @@ function sourceLink(post, text, style) {
 
 function card(post, compact) {
   const article = element('article', compact ? 'card compact' : 'card');
-  article.append(element('h3', 'c-name', post.author));
+  if (!post.url) article.append(element('span', 'eyebrow', 'Demo build'));
+  article.append(element('h3', 'c-name', post.title || post.author));
   if (post.note) article.append(element('p', 'c-copy', post.note));
   if (post.image) {
-    const link = sourceLink(post, '', 'media');
+    const link = post.url ? sourceLink(post, '', 'media') : element('div', 'media');
     const image = element('img', '');
     image.src = post.image;
     image.alt = post.alt;
     link.append(image);
+    if (post.credit) link.append(element('span', 'credit', post.credit));
     article.append(link);
   }
-  article.append(sourceLink(post, 'View original post ↗', 'source'));
+  if (post.url) article.append(sourceLink(post, 'View original post ↗', 'source'));
   return article;
 }
 
@@ -63,9 +65,9 @@ function showReel(posts) {
   cards.forEach(c => sizes.observe(c));
   measure();
 
-  const authors = new Map(posts.map(p => [p.author, p]));
+  const authors = new Map(posts.filter(p => p.url).map(p => [p.author, p]));
   select('#watchList').replaceChildren(...Array.from(authors.values(), p => sourceLink(p, p.author, 'chip')));
-  select('.watch').hidden = false;
+  select('.watch').hidden = authors.size === 0;
 
   const stage = select('#stage');
   const segments = posts.map(() => {
@@ -94,7 +96,7 @@ function showReel(posts) {
       c.setAttribute('aria-hidden', String(c.inert));
       segments[i].style.transform = 'scaleX(' + Number(i <= active) + ')';
     });
-    select('#now').textContent = posts[active].author;
+    select('#now').textContent = posts[active].title || posts[active].author;
   }
   deal();
   addEventListener('scroll', deal, { passive: true });
@@ -105,7 +107,7 @@ function showReel(posts) {
   let opener;
   function renderList() {
     const query = search.value.trim().toLowerCase();
-    const matches = posts.filter(p => [p.author, p.note, p.url].join(' ').toLowerCase().includes(query));
+    const matches = posts.filter(p => [p.title, p.author, p.note, p.url].join(' ').toLowerCase().includes(query));
     select('#grid').replaceChildren(...matches.map(p => card(p, false)));
     if (!matches.length) select('#grid').textContent = 'No matching posts.';
     select('#allCount').textContent = '· ' + matches.length;
@@ -136,6 +138,16 @@ async function load() {
   if (!response.ok) throw new Error('Reel unavailable');
   const posts = (await response.json()).map(readPost);
   if (new Set(posts.map(p => p.id)).size !== posts.length) throw new Error('Duplicate status ID');
-  showReel(posts);
+  if (posts.length) {
+    showReel(posts);
+    return;
+  }
+  const demo = await fetch('data/demo.json');
+  if (!demo.ok) throw new Error('Demo unavailable');
+  const examples = await demo.json();
+  select('.copy .eyebrow').textContent = 'Demo reel';
+  select('.copy .sub').textContent = 'Browse ten example builds from the Frontr prototype.';
+  select('.va-text small').textContent = 'Example builds';
+  showReel(examples);
 }
 load().catch(() => { select('#reelStatus').textContent = 'The reel could not be loaded. Refresh to try again.'; });

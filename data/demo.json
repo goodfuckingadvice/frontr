@@ -1,0 +1,72 @@
+[
+  {
+    "title": "A keyboard-first command menu",
+    "note": "Nested menus keep their place when you change direction halfway through a shortcut.",
+    "image": "media/card-keyboard.jpg",
+    "alt": "Keyboard",
+    "credit": "Photo Jessica Lam"
+  },
+  {
+    "title": "Booting a RISC-V board",
+    "note": "A firmware walkthrough follows the first instructions from reset to a working Rust program.",
+    "image": "media/card-circuit.jpg",
+    "alt": "Circuit board",
+    "credit": "Photo Alexandre Debiève"
+  },
+  {
+    "title": "Inside a solo deployment",
+    "note": "A screen-share concept follows a small app from a laptop to a running server.",
+    "image": "media/card-mic.jpg",
+    "alt": "Microphone",
+    "credit": "Photo via Unsplash"
+  },
+  {
+    "title": "An audio scrubber with weight",
+    "note": "Drag through a track and feel the handle settle into its nearest cue point.",
+    "image": "media/card-teardown.jpg",
+    "alt": "Hardware detail",
+    "credit": "Photo via Unsplash"
+  },
+  {
+    "title": "Can an agent fix a flaky test?",
+    "note": "A benchmark idea separates fixes to the underlying bug from changes that merely silence the test.",
+    "image": "media/card-darkcode.jpg",
+    "alt": "Code on a screen",
+    "credit": "Photo via Unsplash"
+  },
+  {
+    "title": "A smaller music player",
+    "note": "A desktop player pares its interface down to the queue and the track playing now.",
+    "image": "media/card-keys.jpg",
+    "alt": "Keyboard detail",
+    "credit": "Photo via Unsplash"
+  },
+  {
+    "title": "A second opinion in the terminal",
+    "note": "Pipe a failed command to a local model and inspect its suggestion before running anything.",
+    "image": "media/card-nightdesk.jpg",
+    "alt": "Desk at night",
+    "credit": "Photo via Unsplash"
+  },
+  {
+    "title": "Shortcuts that document themselves",
+    "note": "A single list of commands powers both keyboard shortcuts and their on-screen guide.",
+    "image": "media/card-keychron.jpg",
+    "alt": "Mechanical keyboard",
+    "credit": "Photo Chris J. Davis"
+  },
+  {
+    "title": "Reading SQLite at the edge",
+    "note": "A local replica answers reads while a background process catches up with the primary.",
+    "image": "media/card-servers.jpg",
+    "alt": "Server racks",
+    "credit": "Photo Taylor Vick"
+  },
+  {
+    "title": "A desk light for CI",
+    "note": "A circuit board turns the latest build result into a light you can see across the room.",
+    "image": "media/card-pcb.jpg",
+    "alt": "Printed circuit board",
+    "credit": "Photo via Unsplash"
+  }
+]

@@ -2,6 +2,8 @@
 
 A static site with a hand-curated reel of X posts.
 
+When the collection is empty, the site displays ten labeled example builds from `data/demo.json`. Adding the first real post replaces the entire demo reel.
+
 ## Add a post
 
 Prepend an object to the JSON array in `data/posts.json`. The only required field is `url`, the shared x.com or twitter.com status link. Keep one entry per status ID. File order is display order.
