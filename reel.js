@@ -178,59 +178,125 @@
     like?.classList.remove('hit'); void like?.offsetWidth; like?.classList.add('hit');
   };
 
-  /* ── WebGL Statue Hero (zoom into mouth + mouth-opening drink/spawn effect) ── */
-  const MOUTH_UV = [0.585, 0.485];
+  /* ── 3D WebGL Statue Hero (subdivided relief mesh + 3D jaw/round-mouth rig) ── */
+  const MOUTH_UV = [0.586, 0.486];
 
   function createHeroGL(canvas, bgEl, imgEl) {
     if (reduced) return null;
-    const gl = canvas.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'high-performance' });
+    const gl = canvas.getContext('webgl', { alpha: true, antialias: true, powerPreference: 'high-performance' });
     if (!gl) return null;
 
     const vsSrc = `
-      attribute vec2 a_pos;
-      varying vec2 v_uv;
-      void main() {
-        v_uv = vec2(a_pos.x * 0.5 + 0.5, 0.5 - a_pos.y * 0.5);
-        gl_Position = vec4(a_pos, 0.0, 1.0);
-      }`;
-    const fsSrc = `
       precision mediump float;
+      attribute vec2 a_uv;
+      attribute float a_depth;
       varying vec2 v_uv;
-      uniform sampler2D u_tex;
+      varying float v_depth;
+      varying float v_jaw;
       uniform vec2 u_imgSize;
       uniform vec2 u_mouth;
       uniform vec2 u_mouthScreen;
       uniform float u_zoom;
       uniform float u_mouthOpen;
+      uniform vec2 u_tilt;
+      uniform float u_aspect;
+      uniform float u_imgAspect;
+
+      void main() {
+        v_uv = a_uv;
+        v_depth = a_depth;
+
+        // 3D jaw hinge: lower beard/chin swings down & slightly forward when mouth opens
+        vec2 jd = (a_uv - vec2(u_mouth.x, u_mouth.y + 0.02)) * vec2(u_imgAspect, 1.0);
+        float belowMouth = smoothstep(-0.015, 0.055, a_uv.y - u_mouth.y);
+        float jawRadial = smoothstep(0.24, 0.04, length(jd));
+        float jawWeight = belowMouth * jawRadial;
+        v_jaw = jawWeight;
+
+        // Cup & straw hand gently lowers slightly as mouth opens
+        float handWeight = smoothstep(0.58, 0.42, a_uv.x) * smoothstep(0.42, 0.56, a_uv.y) * smoothstep(0.28, 0.08, length(a_uv - vec2(0.50, 0.64)));
+
+        // Round mouth recess in 3D Z-depth
+        vec2 md = (a_uv - u_mouth) * vec2(u_imgAspect, 1.0);
+        float mr = length(md);
+        float openR = 0.008 + u_mouthOpen * 0.044;
+        float cavity = smoothstep(openR * 1.35, 0.0, mr) * clamp(u_mouthOpen * 1.2, 0.0, 1.0);
+
+        vec2 uvDeformed = a_uv;
+        uvDeformed.y += jawWeight * u_mouthOpen * 0.032 + handWeight * u_mouthOpen * 0.014;
+
+        // 3D relief Z + jaw forward tilt + recessed mouth cavity
+        float z = a_depth * 0.14 + jawWeight * u_mouthOpen * 0.025 - cavity * 0.16;
+
+        // Map image UV to screen space centered at u_mouthScreen, then apply 3D perspective tilt
+        vec2 screenPos = u_mouthScreen + (uvDeformed - u_mouth) * (u_imgSize * u_zoom);
+        vec2 ndc = vec2(screenPos.x * 2.0 - 1.0, 1.0 - screenPos.y * 2.0);
+
+        // Subtle 3D rotation around the bust center
+        float rx = u_tilt.y * 0.14;
+        float ry = u_tilt.x * 0.18;
+        float cx = cos(rx), sx = sin(rx);
+        float cy = cos(ry), sy = sin(ry);
+
+        vec3 p = vec3(ndc.x * u_aspect, ndc.y, z);
+        vec3 pivot = vec3((u_mouthScreen.x * 2.0 - 1.0) * u_aspect, 1.0 - u_mouthScreen.y * 2.0, 0.06);
+        p -= pivot;
+        // Rotate Y then X
+        float px1 = p.x * cy + p.z * sy;
+        float pz1 = -p.x * sy + p.z * cy;
+        float py2 = p.y * cx - pz1 * sx;
+        float pz2 = p.y * sx + pz1 * cx;
+        p = vec3(px1, py2, pz2) + pivot;
+
+        float persp = 1.0 / (1.0 - p.z * 0.55);
+        gl_Position = vec4((p.x / u_aspect) * persp, p.y * persp, clamp(-p.z * 0.5, -0.9, 0.9), 1.0);
+      }`;
+
+    const fsSrc = `
+      precision mediump float;
+      varying vec2 v_uv;
+      varying float v_depth;
+      varying float v_jaw;
+      uniform sampler2D u_tex;
+      uniform vec2 u_mouth;
+      uniform float u_mouthOpen;
       uniform float u_pulse;
       uniform vec3 u_ground;
       uniform float u_isLight;
+      uniform float u_imgAspect;
 
       void main() {
-        vec2 uv = u_mouth + (v_uv - u_mouthScreen) / (u_imgSize * u_zoom);
-        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
-          gl_FragColor = vec4(u_ground, 1.0);
-          return;
-        }
-
-        // Elliptical mouth region for opening & card-spawn portal
-        vec2 md = (uv - u_mouth) / vec2(0.054, 0.032);
+        // Aspect-corrected circular distance for a natural round O-mouth
+        vec2 md = (v_uv - u_mouth) * vec2(u_imgAspect, 1.0);
         float mr = length(md);
-        float falloff = smoothstep(1.45, 0.0, mr);
-        float dy = sign(uv.y - u_mouth.y) * u_mouthOpen * 0.026 * falloff;
-        vec2 sampleUv = clamp(vec2(uv.x, uv.y - dy), 0.0, 1.0);
+        float openR = 0.006 + u_mouthOpen * 0.044;
+
+        // Radial push around the round perimeter so mustache & beard curve naturally around the O
+        float ring = smoothstep(openR * 2.35, openR * 0.75, mr);
+        vec2 dir = mr > 0.0001 ? md / mr : vec2(0.0, 1.0);
+        vec2 sampleUv = v_uv - (dir * vec2(1.0 / u_imgAspect, 1.0)) * (ring * u_mouthOpen * 0.022);
+        sampleUv = clamp(sampleUv, 0.0, 1.0);
 
         vec3 col = texture2D(u_tex, sampleUv).rgb;
 
-        // Inner mouth void + subtle teal rim when a card emerges
-        float voidMask = smoothstep(0.95, 0.22, mr / max(0.001, 0.28 + u_mouthOpen * 0.95));
-        float rim = smoothstep(1.15, 0.72, mr / max(0.001, 0.35 + u_mouthOpen * 0.95)) * (1.0 - voidMask);
-        vec3 voidCol = vec3(0.02, 0.02, 0.02) + vec3(0.09, 0.77, 0.76) * (u_pulse * 0.38 * rim);
-        col = mix(col, voidCol, voidMask * clamp(u_mouthOpen * 1.35, 0.0, 1.0));
-        col += vec3(0.09, 0.77, 0.76) * rim * u_pulse * 0.28;
+        // 3D interior mouth cavity + volumetric rim lighting
+        float voidMask = smoothstep(openR * 1.04, openR * 0.58, mr) * clamp(u_mouthOpen * 1.35, 0.0, 1.0);
+        float lipRim = smoothstep(openR * 1.32, openR * 0.96, mr) * (1.0 - voidMask) * clamp(u_mouthOpen * 1.3, 0.0, 1.0);
+
+        // Inner throat depth shading + teal portal glow when a card launches
+        float innerDepth = smoothstep(openR, 0.0, mr);
+        float glow = exp(-mr * 42.0) * (0.25 + u_pulse * 0.95);
+        vec3 cavityCol = vec3(0.015, 0.015, 0.018) * (1.0 - innerDepth * 0.5)
+                       + vec3(0.09, 0.77, 0.76) * (glow * 0.65 + lipRim * u_pulse * 0.35);
+
+        // Warm engraved highlight on lower lip rim, shadow on upper lip
+        float lowerLip = smoothstep(-0.2, 0.8, dir.y) * lipRim;
+        col += vec3(0.14, 0.12, 0.09) * lowerLip * 0.55;
+        col = mix(col, cavityCol, voidMask);
+        col += vec3(0.09, 0.77, 0.76) * lipRim * (0.12 + u_pulse * 0.35);
 
         // Soft radial mask around the illustration
-        float edge = length((uv - vec2(0.55, 0.50)) * vec2(1.15, 1.05));
+        float edge = length((v_uv - vec2(0.55, 0.50)) * vec2(1.15, 1.05));
         float mask = smoothstep(0.62, 0.34, edge);
         col = mix(u_ground, col, u_isLight > 0.5 ? mask : smoothstep(0.85, 0.42, edge));
 
@@ -255,12 +321,49 @@
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
     gl.useProgram(prog);
 
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const aPos = gl.getAttribLocation(prog, 'a_pos');
-    gl.enableVertexAttribArray(aPos);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+    // Build 72x72 subdivided 3D mesh (< 65535 verts for Uint16Array)
+    const GRID = 72;
+    const verts = (GRID + 1) * (GRID + 1);
+    const uvs = new Float32Array(verts * 2);
+    const depths = new Float32Array(verts);
+    let vi = 0;
+    for (let y = 0; y <= GRID; y++) {
+      for (let x = 0; x <= GRID; x++) {
+        uvs[vi * 2] = x / GRID;
+        uvs[vi * 2 + 1] = y / GRID;
+        vi++;
+      }
+    }
+    const indices = new Uint16Array(GRID * GRID * 6);
+    let ii = 0;
+    for (let y = 0; y < GRID; y++) {
+      for (let x = 0; x < GRID; x++) {
+        const a = y * (GRID + 1) + x;
+        const b = a + 1;
+        const c = a + (GRID + 1);
+        const d = c + 1;
+        indices[ii++] = a; indices[ii++] = c; indices[ii++] = b;
+        indices[ii++] = b; indices[ii++] = c; indices[ii++] = d;
+      }
+    }
+
+    const uvBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
+    const aUv = gl.getAttribLocation(prog, 'a_uv');
+    gl.enableVertexAttribArray(aUv);
+    gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 0, 0);
+
+    const depthBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, depthBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, depths, gl.STATIC_DRAW);
+    const aDepth = gl.getAttribLocation(prog, 'a_depth');
+    gl.enableVertexAttribArray(aDepth);
+    gl.vertexAttribPointer(aDepth, 1, gl.FLOAT, false, 0, 0);
+
+    const idxBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
 
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -272,6 +375,50 @@
     let ready = false;
     const upload = () => {
       if (!imgEl.naturalWidth) return;
+
+      // Compute smooth 3D relief depth map on an offscreen canvas
+      try {
+        const dw = GRID + 1, dh = GRID + 1;
+        const oc = document.createElement('canvas');
+        oc.width = dw;
+        oc.height = dh;
+        const ctx = oc.getContext('2d');
+        ctx.drawImage(imgEl, 0, 0, dw, dh);
+        const pxData = ctx.getImageData(0, 0, dw, dh).data;
+        const raw = new Float32Array(verts);
+        for (let i = 0; i < verts; i++) {
+          const r = pxData[i * 4] / 255;
+          const g = pxData[i * 4 + 1] / 255;
+          const b = pxData[i * 4 + 2] / 255;
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          const u = uvs[i * 2], v = uvs[i * 2 + 1];
+          const dx = (u - 0.56) * 1.2, dy = (v - 0.50) * 1.05;
+          const bustMask = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) * 1.35);
+          // Nose/sunglasses/brow get extra 3D protrusion
+          const faceDx = (u - 0.59) / 0.14, faceDy = (v - 0.42) / 0.16;
+          const faceBump = Math.max(0, 1 - (faceDx * faceDx + faceDy * faceDy)) * 0.45;
+          raw[i] = (lum * 0.75 + 0.25) * bustMask + faceBump;
+        }
+        // 3x3 box smooth pass for silky 3D normals/displacement
+        for (let y = 0; y < dh; y++) {
+          for (let x = 0; x < dw; x++) {
+            let sum = 0, cnt = 0;
+            for (let oy = -1; oy <= 1; oy++) {
+              for (let ox = -1; ox <= 1; ox++) {
+                const nx = x + ox, ny = y + oy;
+                if (nx >= 0 && nx < dw && ny >= 0 && ny < dh) {
+                  sum += raw[ny * dw + nx];
+                  cnt++;
+                }
+              }
+            }
+            depths[y * dw + x] = sum / cnt;
+          }
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, depthBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, depths, gl.STATIC_DRAW);
+      } catch (_) {}
+
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, imgEl);
       ready = true;
@@ -289,6 +436,9 @@
       pulse: gl.getUniformLocation(prog, 'u_pulse'),
       ground: gl.getUniformLocation(prog, 'u_ground'),
       isLight: gl.getUniformLocation(prog, 'u_isLight'),
+      tilt: gl.getUniformLocation(prog, 'u_tilt'),
+      aspect: gl.getUniformLocation(prog, 'u_aspect'),
+      imgAspect: gl.getUniformLocation(prog, 'u_imgAspect'),
     };
     gl.uniform2f(loc.mouth, MOUTH_UV[0], MOUTH_UV[1]);
 
@@ -305,14 +455,20 @@
           gl.viewport(0, 0, w, h);
         }
         const light = document.documentElement.dataset.theme === 'light';
+        gl.enable(gl.DEPTH_TEST);
+        gl.clearColor(light ? 251 / 255 : 8 / 255, light ? 250 / 255 : 7 / 255, light ? 247 / 255 : 6 / 255, 1.0);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.uniform2f(loc.imgSize, state.baseW, state.baseH);
         gl.uniform2f(loc.mouthScreen, state.mouthX, state.mouthY);
         gl.uniform1f(loc.zoom, state.zoom);
         gl.uniform1f(loc.mouthOpen, state.mouthOpen);
         gl.uniform1f(loc.pulse, state.pulse);
+        gl.uniform2f(loc.tilt, state.tiltX, state.tiltY);
+        gl.uniform1f(loc.aspect, w / Math.max(1, h));
+        gl.uniform1f(loc.imgAspect, state.imgAspect);
         gl.uniform3f(loc.ground, light ? 251 / 255 : 8 / 255, light ? 250 / 255 : 7 / 255, light ? 247 / 255 : 6 / 255);
         gl.uniform1f(loc.isLight, light ? 1.0 : 0.0);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
       },
     };
   }
@@ -396,7 +552,9 @@
         const mouthOpen = clamp(smooth(range(p, 0.04, 0.45)) * 0.65 + mouthPulse * 0.55 + smooth(range(p, 0.82, 1.0)) * 0.6, 0, 1.25);
 
         if (heroGl && heroGl.isReady()) {
-          heroGl.render({ baseW, baseH, mouthX, mouthY, zoom, mouthOpen, pulse: mouthPulse });
+          const tiltX = px * 0.9 + Math.sin(p * Math.PI * 1.5) * 0.12;
+          const tiltY = py * 0.9 - smooth(range(p, 0.05, 0.85)) * 0.14;
+          heroGl.render({ baseW, baseH, mouthX, mouthY, zoom, mouthOpen, pulse: mouthPulse, tiltX, tiltY, imgAspect });
         } else {
           bgImg.style.transform = `translate(calc(-50% + ${-px * 18}px), calc(-50% + ${-py * 12 - p * 30}px)) scale(${zoom})`;
         }
@@ -405,7 +563,7 @@
           stageFade.style.opacity = String(smooth(range(p, 0.88, 1.0)));
         }
 
-        // Compute mouth offset relative to deck center so cards emerge directly out of his mouth
+        // Compute mouth offset relative to deck center so cards emerge directly out of his round mouth
         const deckRect = deck.getBoundingClientRect();
         const pinRect = pin.getBoundingClientRect();
         const mouthPxX = pinRect.left + mouthX * pinW;
@@ -418,20 +576,22 @@
         const q = range(p, 0.02, 0.92) * N;
         cards.forEach((el, i) => {
           const d = i - q;
-          let o = 0, z = 100 - i, txPx = 0, tyPx = 0, sc = 1, rot = 0;
+          let o = 0, z = 100 - i, txPx = 0, tyPx = 0, sc = 1, rot = 0, rxDeg = 0, ryDeg = 0;
 
           if (d > 0 && d <= 1.25) {
-            // Emerging out of the statue's mouth into the showcase slot
+            // Emerging in 3D out of the statue's round mouth into the showcase slot
             const t = smooth(clamp(1.0 - d / 1.25));
             const arc = Math.sin(t * Math.PI) * (mobile ? -18 : -28);
             txPx = lerp(fromMouthX, 0, t);
             tyPx = lerp(fromMouthY, 0, t) + arc;
-            sc = lerp(0.08, 1.0, easeOutCubic(t));
+            sc = lerp(0.06, 1.0, easeOutCubic(t));
             rot = lerp((i % 2 ? 9 : -9), 0, t);
-            o = smooth(range(t, 0.04, 0.42));
+            ryDeg = lerp(-24, 0, easeOutCubic(t));
+            rxDeg = lerp(14, 0, easeOutCubic(t));
+            o = smooth(range(t, 0.04, 0.40));
             z = 120 + (N - i);
           } else if (d <= 0 && d > -1.75) {
-            // Drifting forward/aside after emerging so 2-3 cards stay visible in flow
+            // Drifting forward/aside in 3D after emerging so 2-3 cards stay visible in flow
             const t = easeOutCubic(clamp(-d / 1.75));
             const dir = i % 2 ? 1 : -1;
             o = 1 - range(-d, mobile ? 0.55 : 0.75, 1.75);
@@ -440,21 +600,24 @@
               txPx = dir * t * deckRect.width * 1.1;
               tyPx = -t * 28;
               rot = dir * 8 * t;
+              ryDeg = dir * 14 * t;
             } else {
               txPx = dir * t * 36;
               tyPx = -t * deckRect.height * 1.05;
               rot = dir * 6 * t;
+              rxDeg = -10 * t;
             }
             sc = lerp(1.0, 0.88, t);
           } else if (d > 1.25 && d <= 2.2) {
-            // Next card waiting right inside the mouth
+            // Next card waiting deep inside the mouth
             o = 0;
             txPx = fromMouthX;
             tyPx = fromMouthY;
-            sc = 0.06;
+            sc = 0.05;
+            ryDeg = -24;
           }
 
-          el.style.transform = `translate3d(${txPx.toFixed(1)}px, ${tyPx.toFixed(1)}px, 0) scale(${sc.toFixed(3)}) rotate(${rot.toFixed(2)}deg)`;
+          el.style.transform = `translate3d(${txPx.toFixed(1)}px, ${tyPx.toFixed(1)}px, 0) rotateX(${rxDeg.toFixed(1)}deg) rotateY(${ryDeg.toFixed(1)}deg) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
           el.style.opacity = String(o);
           el.style.zIndex = String(z);
           const top = d >= -0.45 && d < 0.55;
