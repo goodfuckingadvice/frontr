@@ -1,113 +1,342 @@
-const select = selector => document.querySelector(selector);
-select('.watch-next').onclick = () => {
-  const track = select('.watch-track');
-  const end = track.scrollLeft + track.clientWidth >= track.scrollWidth - 2;
-  track.scrollTo({ left: end ? 0 : track.scrollLeft + track.clientWidth * 0.8 });
-};
+(() => {
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (t) => t * t * (3 - 2 * t);
+  const range = (v, a, b) => clamp((v - a) / (b - a));
+  const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finePointer = matchMedia('(pointer: fine)').matches;
 
-function readPost(entry) {
-  const match = /^https:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/(?:([a-z0-9_]{1,15})|i\/web)\/status\/(\d+)\/?(?:[?#].*)?$/i.exec(entry.url);
-  if (!match) throw new Error('Expected an X post URL');
-  const [, handle, id] = match;
-  const author = entry.author || (handle && handle !== 'i' ? '@' + handle : 'X post');
-  if (entry.image && (!/^media\/[\w-]+\.(?:png|jpe?g|webp)$/i.test(entry.image) || !entry.alt?.trim())) {
-    throw new Error('Expected a local image and description');
+  const ICON = {
+    x: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>',
+    ext: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/></svg>',
+    like: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>',
+    comment: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    repost: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>',
+    send: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>',
+    yt: '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23 7s-.2-1.6-.9-2.3c-.9-.9-1.9-.9-2.3-1C16.6 3.5 12 3.5 12 3.5s-4.6 0-7.8.2c-.4.1-1.4.1-2.3 1C1.2 5.4 1 7 1 7S.8 8.9.8 10.8v1.8C.8 14.5 1 16.4 1 16.4s.2 1.6.9 2.3c.9.9 2 .9 2.5 1 1.8.2 7.6.2 7.6.2s4.6 0 7.8-.2c.4-.1 1.4-.1 2.3-1 .7-.7.9-2.3.9-2.3s.2-1.9.2-3.8v-1.8C23.2 8.9 23 7 23 7zM9.7 14.8V8.6l6.2 3.1-6.2 3.1z"/></svg>',
+    gh: '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>',
+  };
+
+  /* ── Theme toggle ── */
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    const h = document.documentElement;
+    h.dataset.theme = h.dataset.theme === 'dark' ? 'light' : 'dark';
+  });
+
+  /* ── People to watch marquee ── */
+  const PEOPLE = [
+    { ini: 'FS', name: 'Fireship', on: 'yt', count: '3.9M', label: 'subscribers', url: 'https://youtube.com/@Fireship' },
+    { ini: 'CT', name: 'Chris Tarasovs', on: 'yt', count: '2.1K', label: 'subscribers', member: true, url: 'https://youtube.com/@christarasovs' },
+    { ini: 'TH', name: 'Theo', on: 'yt', count: '480K', label: 'subscribers', url: 'https://youtube.com/@t3dotgg' },
+    { ini: 'CH', name: 'Charlie', on: 'gh', count: '1.3K', label: 'followers', member: true, url: 'https://github.com/charlie' },
+    { ini: 'JX', name: 'Juxtopposed', on: 'yt', count: '410K', label: 'subscribers', url: 'https://youtube.com/@juxtopposed' },
+    { ini: 'SW', name: 'Simon Willison', on: 'gh', count: '9.8K', label: 'followers', url: 'https://github.com/simonw' },
+    { ini: 'SJ', name: 'Sajid', on: 'yt', count: '94K', label: 'subscribers', url: 'https://youtube.com/@whosajid' },
+    { ini: 'EK', name: 'Emil Kowalski', on: 'x', count: '84K', label: 'followers', url: 'https://x.com/emilkowalski_' },
+    { ini: 'MP', name: 'Matt Pocock', on: 'yt', count: '165K', label: 'subscribers', url: 'https://youtube.com/@mattpocockuk' },
+    { ini: 'RF', name: 'Rauno Freiberg', on: 'x', count: '62K', label: 'followers', url: 'https://x.com/rauno' },
+  ];
+  const PLAT_ICON = { yt: ICON.yt, gh: ICON.gh, x: ICON.x };
+  const chip = (m, dup) => `<a class="chip" href="${esc(m.url)}" target="_blank" rel="noopener"${dup ? ' tabindex="-1" aria-hidden="true"' : ''}>
+      <span class="ava">${esc(m.ini)}${m.member ? '<i title="Community member"></i>' : ''}</span>
+      <span><span class="chip-name">${esc(m.name)}</span><span class="chip-meta">${PLAT_ICON[m.on] || ''}<b>${esc(m.count)}</b> ${esc(m.label)}</span></span>
+    </a>`;
+  document.getElementById('watchList').innerHTML = PEOPLE.map((m) => chip(m, false)).join('') + PEOPLE.map((m) => chip(m, true)).join('');
+
+  /* ── Hero 10-card X reel ── */
+  const REEL_META = [
+    { ini: 'EK', name: 'Emil Kowalski', role: 'Design engineer', handle: 'emilkowalski_', by: 'Chris Tarasovs', byIni: 'CT', circle: 'Design Engineers', tested: true },
+    { ini: 'MC', name: 'Mina Cho', role: 'Embedded systems', handle: 'minacho_hw', by: 'Charlie', byIni: 'CH', circle: 'Hardware Club', tested: true },
+    { ini: 'PL', name: 'Pieter Levels', role: 'Indie maker', handle: 'levelsio', by: 'Sarah K', byIni: 'SK', circle: 'Indie Shippers', tested: false },
+    { ini: 'RF', name: 'Rauno Freiberg', role: 'Staff design engineer', handle: 'rauno', by: 'Sharon', byIni: 'SH', circle: 'AI Psychosis', tested: false },
+    { ini: 'AL', name: 'Ana Lindqvist', role: 'ML engineer', handle: 'analindqvist', by: 'Alex Chen', byIni: 'AC', circle: 'AI Psychosis', tested: true },
+    { ini: 'DK', name: 'Devon Kim', role: 'Product builder', handle: 'devonkim', by: 'Maya Lin', byIni: 'ML', circle: 'AI Psychosis', tested: false },
+    { ini: 'SW', name: 'Simon Willison', role: 'Creator of Datasette', handle: 'simonw', by: 'Chris Tarasovs', byIni: 'CT', circle: 'AI Psychosis', tested: true },
+    { ini: 'SK', name: 'Shu Uesugi', role: 'Frontend engineer', handle: 'shuding_', by: 'Tom Ross', byIni: 'TR', circle: 'Design Engineers', tested: false },
+    { ini: 'TN', name: 'Toby Nagle', role: 'Systems engineer', handle: 'tobynagle', by: 'Alex Chen', byIni: 'AC', circle: 'Systems', tested: true },
+    { ini: 'HK', name: 'Hana Kimura', role: 'Hardware hacker', handle: 'hanakimura', by: 'Maya Lin', byIni: 'ML', circle: 'Hardware Club', tested: false },
+  ];
+
+  function heroCard(d, idx) {
+    const m = REEL_META[idx % REEL_META.length];
+    const prof = `https://x.com/${m.handle}`;
+    const likes = Number(d.likes || 400);
+    const comments = Number(d.comments || 24);
+    const reposts = Number(d.reposts || 65);
+    return `<article class="card compact">
+      <div class="c-head">
+        <a class="c-author" href="${prof}" target="_blank" rel="noopener">
+          <span class="ava">${esc(m.ini)}</span>
+          <span><span class="c-name">${esc(m.name)}</span><span class="c-sub">${esc(m.role)} · @${esc(m.handle)}</span></span>
+        </a>
+        <div class="c-icons">
+          <a class="icon-btn" href="${prof}" target="_blank" rel="noopener" aria-label="View @${esc(m.handle)} on X">${ICON.x}</a>
+        </div>
+      </div>
+      <p class="c-copy">${esc(d.title)}. ${esc(d.note)}</p>
+      <div class="media" data-hero-detail="${idx}" tabindex="0" role="button" aria-label="Inspect ${esc(d.title)}">
+        <img src="${esc(d.image)}" alt="${esc(d.alt || d.title)}" />
+        ${d.tag ? `<span class="tag">${esc(d.tag)}</span>` : ''}
+        ${d.credit ? `<span class="credit">${esc(d.credit)}</span>` : ''}
+      </div>
+      <div class="c-stats">
+        <div class="rx">
+          <span class="rx-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>${esc(m.by)} and <span class="n" data-n="${likes}">${likes.toLocaleString('en-GB')}</span> others</span>
+        </div>
+        <span><span class="n" data-n="${comments}">${comments}</span> comments · <span class="n" data-n="${reposts}">${reposts}</span> reposts</span>
+      </div>
+      <div class="c-actions">
+        <a class="act" href="${prof}" target="_blank" rel="noopener">${ICON.like}<span>Like</span></a>
+        <a class="act" href="${prof}" target="_blank" rel="noopener">${ICON.comment}<span>Comment</span></a>
+        <a class="act" href="${prof}" target="_blank" rel="noopener">${ICON.repost}<span>Repost</span></a>
+        <a class="act" href="${prof}" target="_blank" rel="noopener">${ICON.send}<span>Send</span></a>
+      </div>
+      <div class="c-activity">
+        <a class="promoter" href="${prof}" target="_blank" rel="noopener"><span class="ava">${esc(m.byIni)}</span><span><strong>${esc(m.by)}</strong> spotted this · ${esc(m.circle)}</span></a>
+        ${m.tested ? `<span class="tested">Community tested</span>` : ''}
+      </div>
+    </article>`;
   }
-  return { ...entry, id, author, url: 'https://x.com/' + (handle || 'i/web') + '/status/' + id };
-}
 
-function element(tag, style, text) {
-  const node = document.createElement(tag);
-  node.className = style;
-  if (text) node.textContent = text;
-  return node;
-}
+  const GLYPH = {
+    heart: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-10-9.4C.4 8.3 2.3 4.5 6 4.5c2.1 0 3.5 1.2 4.3 2.4h3.4c.8-1.2 2.2-2.4 4.3-2.4 3.7 0 5.6 3.8 4 7.1C19.5 16.4 12 21 12 21z"/></svg>',
+    repost: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>',
+    comment: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+  };
+  const countUp = (el, to, ms) => {
+    const t0 = performance.now();
+    const tick = (t) => { const k = easeOutCubic(clamp((t - t0) / ms)); el.textContent = Math.round(to * k).toLocaleString('en-GB'); if (k < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  };
+  const celebrate = (el, likes) => {
+    el.querySelectorAll('.n').forEach((n) => countUp(n, +n.dataset.n, 900));
+    if (reduced) return;
+    el.querySelectorAll('.pop, .plus').forEach((x) => x.remove());
+    const cr = el.getBoundingClientRect();
+    const r = el.querySelector('.rx')?.getBoundingClientRect();
+    const from = r ? { x: r.left - cr.left + 10, y: r.top - cr.top + r.height / 2 } : { x: 30, y: cr.height - 90 };
+    const total = Math.round(lerp(12, 24, clamp((likes - 350) / 600)));
+    for (let i = 0; i < total; i++) {
+      const g = i % 5 === 3 ? 'repost' : i % 5 === 4 ? 'comment' : 'heart';
+      const b = document.createElement('span');
+      b.className = 'pop';
+      b.innerHTML = GLYPH[g];
+      const ang = -Math.PI / 2 + (Math.random() - 0.35) * 1.5;
+      const dist = 90 + Math.random() * 170;
+      b.style.cssText = `--x0:${from.x + (Math.random() - 0.5) * 30}px;--y0:${from.y}px;--dx:${Math.cos(ang) * dist}px;--dy:${Math.sin(ang) * dist}px;--r:${(Math.random() - 0.5) * 70}deg;--s:${10 + Math.random() * 12}px;--d:${i * 0.03}s;--t:${1.1 + Math.random() * 0.6}s;color:${g === 'heart' && i % 3 ? 'var(--accent)' : 'var(--ink)'}`;
+      el.appendChild(b);
+      b.addEventListener('animationend', () => b.remove(), { once: true });
+    }
+    const plus = document.createElement('span');
+    plus.className = 'plus';
+    plus.textContent = `+${likes.toLocaleString('en-GB')} likes`;
+    plus.style.cssText = `--x0:${from.x + 70}px;--y0:${from.y - 14}px`;
+    el.appendChild(plus);
+    plus.addEventListener('animationend', () => plus.remove(), { once: true });
+    const like = el.querySelector('.act');
+    like?.classList.remove('hit'); void like?.offsetWidth; like?.classList.add('hit');
+  };
 
-function sourceLink(post, text, style) {
-  const link = element('a', style, text);
-  link.href = post.url;
-  link.target = '_blank';
-  link.rel = 'noopener';
-  return link;
-}
+  let heroPosts = [];
+  function initHeroDeck(posts) {
+    heroPosts = posts;
+    const N = posts.length;
+    const stage = document.getElementById('stage');
+    const deck = document.getElementById('deck');
+    const segsEl = document.getElementById('segs');
+    const nowEl = document.getElementById('now');
+    const bgImg = stage.querySelector('.bg img');
 
-function projectLink(post) {
-  if (post.project && /^https:\/\/tsubuyaki\.art\/sketch\.html\?id=\d+$/.test(post.project)) return post.project;
-  return post.url;
-}
+    segsEl.innerHTML = posts.map(() => '<span><b></b></span>').join('');
+    const segFills = [...segsEl.querySelectorAll('b')];
+    document.getElementById('avs').innerHTML = REEL_META.slice(0, 5).map((m) => `<span class="ava">${esc(m.ini)}</span>`).join('');
 
-function card(post, index) {
-  const article = element('article', '');
-  const target = projectLink(post);
-  const visual = target ? sourceLink({url: target}, '', 'visual') : element('div', 'visual');
-  if (post.image) {
-    const img = element('img', '');
-    img.src = post.image;
-    img.loading = index < 4 ? 'eager' : 'lazy';
-    img.alt = post.alt;
-    visual.append(img);
-  } else {
-    visual.append(element('b', '', post.author || post.title));
+    deck.innerHTML = posts.map((p, i) => heroCard(p, i)).join('') + `
+      <article class="card end-card">
+        <span class="eyebrow">That's this week</span>
+        <div class="big">Ten builds. <span>Spotted, run and reviewed by 118 members.</span></div>
+        <p>Keep scrolling to browse all 50 Featured Picks from X below.</p>
+        <div class="ctas"><a class="btn btn--fill btn--sm" href="#picks">Featured Picks ↓</a></div>
+      </article>`;
+
+    const cards = [...deck.children];
+    const measureDeck = () => {
+      deck.style.setProperty('--deck-h', Math.max(...cards.slice(0, N).map((c) => c.offsetHeight)) + 'px');
+    };
+    new ResizeObserver(measureDeck).observe(deck);
+    measureDeck();
+
+    stage.style.height = `calc(100svh + ${N * 42}svh)`;
+
+    const nowHTML = (i) => {
+      if (i >= N) return `<span class="t"><strong>That's this week.</strong> Scroll down for all 50 Featured Picks.</span>`;
+      const m = REEL_META[i % REEL_META.length];
+      return `<span class="ava">${esc(m.ini)}</span><span class="t"><strong>${esc(m.name)}</strong> · ${esc(posts[i].tag || 'X build')}</span>`;
+    };
+
+    let last = -1, shown = -1;
+    let px = 0, py = 0, tx = 0, ty = 0;
+    if (finePointer && !reduced) {
+      addEventListener('pointermove', (e) => { tx = e.clientX / innerWidth - 0.5; ty = e.clientY / innerHeight - 0.5; });
+    }
+
+    const tick = () => {
+      const r = stage.getBoundingClientRect();
+      if (r.bottom >= 0 && r.top <= innerHeight) {
+        const avail = innerHeight - 64;
+        const p = clamp((64 - r.top) / Math.max(1, r.height - avail));
+        px = lerp(px, tx, 0.06); py = lerp(py, ty, 0.06);
+        const zoom = lerp(1, 1.12, smooth(p));
+        bgImg.style.transform = `translate(calc(-50% + ${-px * 18}px), calc(-50% + ${-py * 12 - p * 30}px)) scale(${zoom})`;
+
+        if (Math.abs(p - last) >= 0.00005) {
+          last = p;
+          const q = range(p, 0.02, 0.97) * N;
+          const mobile = innerWidth <= 860;
+
+          cards.forEach((el, i) => {
+            const d = i - q;
+            let o = 1, z;
+            if (d < 0) {
+              const t = easeOutCubic(clamp(-d));
+              const dir = i % 2 ? 1 : -1;
+              o = 1 - range(-d, mobile ? 0.35 : 0.55, 1); z = 200 + i;
+              el.style.transform = mobile
+                ? `translate3d(${dir * t * 115}%, ${-t * 10}%, 0) rotate(${dir * 10 * t}deg)`
+                : `translate3d(${dir * t * 6}%, ${-t * 115}%, 0) rotate(${dir * 7 * t}deg)`;
+            } else {
+              const k = Math.min(d, 4);
+              const s = 1 - k * 0.05;
+              const y = k * 18;
+              const rot = ((i % 3) - 1) * 2.2 * Math.min(d, 1);
+              o = d > 3.6 ? 0 : 1 - Math.max(0, k - 2) * 0.35; z = 100 - i;
+              el.style.transform = `translate3d(0, ${y}px, 0) scale(${s}) rotate(${rot}deg)`;
+            }
+            el.style.opacity = String(o);
+            el.style.zIndex = String(z);
+            const top = d >= -0.5 && d < 0.5;
+            el.setAttribute('aria-hidden', top ? 'false' : 'true');
+            el.inert = !top;
+          });
+
+          segFills.forEach((b, i) => { b.style.transform = `scaleX(${clamp(q - i)})`; });
+          const top = Math.min(N, Math.floor(q + 0.5));
+          if (top !== shown) {
+            const first = shown === -1;
+            shown = top;
+            if (first || reduced) nowEl.innerHTML = nowHTML(top);
+            else { nowEl.classList.add('swap'); setTimeout(() => { nowEl.innerHTML = nowHTML(shown); nowEl.classList.remove('swap'); }, 180); }
+            if (top < N) setTimeout(() => celebrate(cards[top], Number(posts[top].likes || 500)), first ? 450 : 120);
+          }
+        }
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   }
-  if (target) visual.setAttribute('aria-label', 'Open ' + (post.title || post.author));
-  visual.append(element('span', 'price', post.price || 'Price unlisted'));
-  const heading = element('h3', '');
-  heading.append(target ? sourceLink({url: target}, post.title || post.author, '') : document.createTextNode(post.title));
-  article.append(visual, heading);
-  const meta = element('p', 'meta');
-  if (post.url) meta.append(sourceLink(post, post.author + ' ↗', ''), ' · ' + (post.category || post.tag || 'Field notes'));
-  else meta.textContent = 'Demo build · ' + post.tag;
-  article.append(meta);
-  if (post.note) article.append(element('p', 'note', post.note));
-  if (post.credit) article.append(element('p', 'credit', post.credit));
-  if (!post.url && Number.isInteger(post.likes)) article.append(element('p', 'meta', 'Demo reactions · ' + post.likes + ' likes · ' + post.comments + ' comments · ' + post.reposts + ' reposts'));
-  return article;
-}
 
-async function manifest(name) {
-  const response = await fetch('data/' + name + '.json');
-  if (!response.ok) throw new Error('Collection unavailable');
-  return response.json();
-}
+  /* ── Featured Picks (50 X posts rendered as Twitter/X cards) ── */
+  const initials = (author) => {
+    const clean = String(author || 'X').replace(/^@/, '').replace(/[^a-zA-Z0-9]/g, '');
+    return (clean.slice(0, 2) || 'XP').toUpperCase();
+  };
 
-async function load() {
-  const [manual, collection, demos] = await Promise.all(['posts', 'collection', 'demo'].map(manifest));
-  const posts = [];
-  const seen = new Set();
-  for (const entry of [...manual, ...collection]) {
-    const post = readPost(entry);
-    if (!seen.has(post.id)) posts.push(post);
-    seen.add(post.id);
+  function xPickCard(item) {
+    const handle = String(item.author || '@x').replace(/^@/, '');
+    const ini = initials(handle);
+    return `<article class="card">
+      <div class="c-head">
+        <a class="c-author" href="${esc(item.url)}" target="_blank" rel="noopener">
+          <span class="ava">${esc(ini)}</span>
+          <span>
+            <span class="c-name">@${esc(handle)}</span>
+            <span class="c-sub">${esc(item.category)} · ${esc(item.date || '2026')}</span>
+          </span>
+        </a>
+        <div class="c-icons">
+          <a class="icon-btn" href="${esc(item.url)}" target="_blank" rel="noopener" aria-label="View @${esc(handle)} on X">${ICON.x}</a>
+        </div>
+      </div>
+      <p class="c-copy">${esc(item.title)}</p>
+      <a class="media" href="${esc(item.url)}" target="_blank" rel="noopener" aria-label="${esc(item.alt || item.title)}">
+        <img src="${esc(item.image)}" alt="${esc(item.alt || item.title)}" loading="lazy" />
+        <span class="tag">${esc(item.category)}</span>
+      </a>
+      <div class="c-actions">
+        <a class="act" href="${esc(item.url)}" target="_blank" rel="noopener">${ICON.x}<span>View on X</span></a>
+        ${item.project ? `<a class="act" href="${esc(item.project)}" target="_blank" rel="noopener">${ICON.ext}<span>Try sketch</span></a>` : ''}
+        <span class="act" style="margin-left:auto;color:var(--grey);font-family:var(--mono);font-size:11px">${esc(item.price || 'Open')}</span>
+      </div>
+    </article>`;
   }
-  const wall = select('#wall');
-  for (const post of posts.filter(p => p.image).slice(0, 50)) {
-    const img = element('img', '');
-    img.alt = '';
-    img.src = post.image;
-    wall.append(img);
+
+  let collection = [];
+  let activeCat = 'All picks';
+  let query = '';
+  const filtersEl = document.getElementById('filters');
+  const gridEl = document.getElementById('grid');
+  const countEl = document.getElementById('count');
+  const statusEl = document.getElementById('status');
+  const qEl = document.getElementById('q');
+
+  function renderPicks() {
+    const q = query.trim().toLowerCase();
+    const list = collection.filter((item) =>
+      (activeCat === 'All picks' || item.category === activeCat) &&
+      (!q || [item.title, item.author, item.category, item.date].join(' ').toLowerCase().includes(q))
+    );
+    gridEl.innerHTML = list.length
+      ? list.map(xPickCard).join('')
+      : `<p style="grid-column:1/-1;padding:48px 0;text-align:center;color:var(--grey)">Nothing matches “${esc(query)}”.</p>`;
+    countEl.textContent = `${list.length} of ${collection.length} posts`;
   }
-  const originals = 'Originals';
-  const all = 'All picks';
-  let category = all;
-  const labels = [...new Set([all, ...posts.map(p => p.category || p.tag || 'Field notes'), originals])];
-  const search = select('#q');
-  function render() {
-    const query = search.value.trim().toLowerCase();
-    const pool = category === originals ? demos : posts;
-    const matches = pool.filter(p =>
-      (category === originals || category === all || (p.category || p.tag || 'Field notes') === category)
-      && [p.title, p.author, p.note, p.tag, p.url, p.category].join(' ').toLowerCase().includes(query));
-    select('#grid').replaceChildren(...matches.map(card));
-    select('#count').textContent = matches.length + (matches.length === 1 ? ' pick' : ' picks');
-    select('#status').textContent = matches.length ? '' : 'No matching projects.';
-    for (const b of select('#filters').children) b.setAttribute('aria-pressed', String(b.textContent === category));
+
+  function initPicks(items) {
+    collection = items;
+    statusEl.hidden = true;
+    const cats = ['All picks', ...new Set(items.map((x) => x.category).filter(Boolean))];
+    filtersEl.innerHTML = cats.map((c) => `<button type="button" class="pill${c === activeCat ? ' on' : ''}" data-cat="${esc(c)}" aria-pressed="${c === activeCat}">${esc(c)}</button>`).join('');
+    renderPicks();
   }
-  for (const label of labels) {
-    const b = element('button', '', label);
-    b.onclick = () => { category = label; render(); };
-    select('#filters').append(b);
-  }
-  search.oninput = render;
-  render();
-}
-load().catch(() => { select('#status').textContent = 'The collection could not be loaded. Refresh to try again.'; });
+
+  filtersEl.addEventListener('click', (e) => {
+    const b = e.target.closest('.pill');
+    if (!b) return;
+    activeCat = b.dataset.cat;
+    filtersEl.querySelectorAll('.pill').forEach((x) => {
+      const on = x === b;
+      x.classList.toggle('on', on);
+      x.setAttribute('aria-pressed', String(on));
+    });
+    renderPicks();
+  });
+  qEl.addEventListener('input', () => { query = qEl.value; renderPicks(); });
+
+  /* ── Detail modal for hero deck ── */
+  const modal = document.getElementById('detail');
+  document.addEventListener('click', (e) => {
+    const hd = e.target.closest('[data-hero-detail]');
+    if (hd) {
+      const idx = +hd.dataset.heroDetail;
+      const d = heroPosts[idx];
+      const m = REEL_META[idx % REEL_META.length];
+      if (!d) return;
+      document.getElementById('dHead').innerHTML = `<span class="ava">${esc(m.ini)}</span><span><span class="c-name">${esc(m.name)}</span><span class="c-sub">${esc(m.role)} · @${esc(m.handle)}</span></span>`;
+      document.getElementById('dStage').innerHTML = `<img src="${esc(d.image)}" alt="${esc(d.alt || d.title)}" />`;
+      document.getElementById('dBody').innerHTML = `<p>${esc(d.title)}. ${esc(d.note)}</p>
+        <div class="note"><span class="mono">Spotted by ${esc(m.by)} · ${esc(m.circle)}</span>${esc(d.tag || 'X build')}</div>
+        <div><a class="btn btn--fill btn--sm" href="https://x.com/${esc(m.handle)}" target="_blank" rel="noopener">Open @${esc(m.handle)} on X ↗</a></div>`;
+      modal.classList.add('open');
+      return;
+    }
+    if (e.target.closest('[data-close]') || e.target === modal) modal.classList.remove('open');
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') modal.classList.remove('open'); });
+
+  /* ── Load data ── */
+  fetch('data/demo.json').then((r) => r.json()).then(initHeroDeck).catch(() => {});
+  fetch('data/collection.json').then((r) => r.json()).then(initPicks).catch(() => { statusEl.textContent = 'Could not load Featured Picks.'; });
+})();

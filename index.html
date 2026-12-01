@@ -1,44 +1,145 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark">
+<html lang="en" data-theme="dark">
+<head>
+<script>document.documentElement.classList.add('js')</script>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Frontr — Featured Picks</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css">
-</head><body id="top">
-<header class="header"><div class="wrap"><a class="logo" href="#top" aria-label="Frontr home"><span class="logo-mark" aria-hidden="true"></span>frontr</a>
-<nav aria-label="Main"><a href="#picks">Featured Picks</a><a href="#unit">About</a></nav>
-<a class="talk" href="https://frontr.co.uk">Talk to us ↗</a></div></header>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="site.css" />
+</head>
+<body id="top">
+
+<header class="header">
+  <div class="wrap">
+    <a class="logo" href="#top">
+      <span class="logo-mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 22V10M12 10 6 4M12 10l6-6M12 10V2M12 10 4 9M12 10l8-1"/></svg></span>
+      frontr
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#stage">The reel</a>
+      <a href="#picks">Featured Picks</a>
+      <a href="#unit">Community</a>
+    </nav>
+    <div class="header-right">
+      <a class="talk" href="https://frontr.co.uk" target="_blank" rel="noopener">Talk to us ↗</a>
+      <button class="theme-btn" id="themeBtn" aria-label="Switch light or dark"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+      <a class="btn btn--fill btn--sm" href="#picks">Featured Picks</a>
+    </div>
+  </div>
+</header>
+
 <main>
-<section class="hero" aria-labelledby="headline">
-<div id="wall" aria-hidden="true"></div>
-<img class="portrait" src="media/hero-statue.jpg" alt="" fetchpriority="high">
-<div class="hero-copy"><h1 id="headline"><strong>Believe in your<br>fucking self.</strong><span>Stay up all fucking night.</span></h1>
-<a class="attribution" href="https://gfda.co/products/classic-advice-print">Good Fucking Design Advice ↗</a></div>
-<a class="down" href="#picks" aria-label="Explore featured picks">↓</a>
-</section>
-<div class="watch-wrap wrap"><aside class="watch" aria-label="People to watch">
-          <div class="watch-label"><b>People to watch</b></div>
-          <div class="watch-track">
-            <div class="watch-list">
-                <a class="chip" href="https://youtube.com/@Fireship" target="_blank" rel="noopener"><span class="ava" aria-hidden="true">FS</span><span><b class="chip-name">Fireship</b><span class="chip-meta">YouTube · @fireship</span></span></a>
-                <a class="chip" href="https://youtube.com/@christarasovs" target="_blank" rel="noopener"><span class="ava" aria-hidden="true">CT</span><span><b class="chip-name">Chris Tarasovs</b><span class="chip-meta">YouTube · @christarasovs</span></span></a>
-                <a class="chip" href="https://youtube.com/@t3dotgg" target="_blank" rel="noopener"><span class="ava" aria-hidden="true">TH</span><span><b class="chip-name">Theo</b><span class="chip-meta">YouTube · @t3dotgg</span></span></a>
-                <a class="chip" href="https://youtube.com/@juxtopposed" target="_blank" rel="noopener"><span class="ava" aria-hidden="true">JX</span><span><b class="chip-name">Juxtopposed</b><span class="chip-meta">YouTube · @juxtopposed</span></span></a>
-                <a class="chip" href="https://github.com/simonw" target="_blank" rel="noopener"><span class="ava" aria-hidden="true">SW</span><span><b class="chip-name">Simon Willison</b><span class="chip-meta">GitHub · @simonw</span></span></a>
-                <a class="chip" href="https://youtube.com/@whosajid" target="_blank" rel="noopener"><span class="ava" aria-hidden="true">SJ</span><span><b class="chip-name">Sajid</b><span class="chip-meta">YouTube · @whosajid</span></span></a>
-                <a class="chip" href="https://x.com/emilkowalski_" target="_blank" rel="noopener"><span class="ava" aria-hidden="true">EK</span><span><b class="chip-name">Emil Kowalski</b><span class="chip-meta">X · @emilkowalski_</span></span></a>
-                <a class="chip" href="https://youtube.com/@mattpocockuk" target="_blank" rel="noopener"><span class="ava" aria-hidden="true">MP</span><span><b class="chip-name">Matt Pocock</b><span class="chip-meta">YouTube · @mattpocockuk</span></span></a>
-                <a class="chip" href="https://x.com/rauno" target="_blank" rel="noopener"><span class="ava" aria-hidden="true">RF</span><span><b class="chip-name">Rauno Freiberg</b><span class="chip-meta">X · @rauno</span></span></a>
-            </div>
+  <section class="stage" id="stage" aria-label="This week's reel">
+    <div class="stage__pin">
+      <div class="bg">
+        <img src="media/hero-dandelion.jpg" alt="" fetchpriority="high" />
+        <span class="credit">Dandelion at night · Photo Tobias Kaiser</span>
+      </div>
+      <div class="stage__grid wrap">
+        <div class="copy">
+          <span class="eyebrow">This week on X · picked by 118 members</span>
+          <h1 class="lead">
+            <span class="line">Believe in your <em>fucking</em> self.</span>
+            <span class="line">Stay up all <em>fucking</em> night.</span>
+          </h1>
+          <p class="quote-credit"><span>— Good Fucking Design Advice, by Brian Buirge &amp; Jason Bacher</span><a href="https://gfda.co/products/classic-advice-print" target="_blank" rel="noopener">Buy the poster ↗</a></p>
+          <div class="story" aria-hidden="true">
+            <div class="segs" id="segs"></div>
+            <div class="now" id="now"></div>
           </div>
-          <button type="button" class="watch-next" aria-label="Scroll through recommended profiles">→</button>
-        </aside></div>
-<section class="wrap picks" id="picks"><div class="section-head"><h2>Featured Picks</h2><label><span class="sr">Search picks</span><input id="q" type="search" placeholder="Search picks"></label></div>
-<div class="browse"><div class="filters" id="filters" aria-label="Categories"></div><span id="count" aria-live="polite"></span></div>
-<p id="status" role="status">Loading picks…</p><div class="grid" id="grid"></div></section>
-<section class="about wrap" id="unit"><h2>Tools in the field.</h2><p>I help founders and teams put software to work. Frontr is where I keep the projects worth a closer look. The creative coding collection brings together sketches published in a single post. Open a sketch to try it, or follow its source back to the artist.</p><a href="https://tsubuyaki.art/">Explore the Tsubuyaki archive ↗</a></section>
-</main><footer class="footer band">
+          <p class="sub">The people who live by that ship on X first. Scroll through the ten builds our community stopped for, or jump straight to all fifty picks.</p>
+          <div class="ctas hero-ctas">
+            <a class="btn btn--fill" href="#picks">Featured Picks <span aria-hidden="true">↓</span></a>
+            <a class="btn btn--line" href="#unit">Meet the community</a>
+          </div>
+        </div>
+        <div class="deck-col">
+          <div class="deck" id="deck"></div>
+          <div class="deck-foot">
+            <a class="view-all" href="#picks">
+              <span class="avs" id="avs" aria-hidden="true"></span>
+              <span class="va-text"><b>See all 50 Featured Picks</b><small>Original X posts · curated by 118 members</small></span>
+              <span class="arrow" aria-hidden="true">↓</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <aside class="watch" aria-label="People to watch">
+        <div class="watch-label"><b>People to watch</b><span>Channels &amp; members</span></div>
+        <div class="watch-track">
+          <div class="watch-list" id="watchList"></div>
+        </div>
+        <a class="watch-all" href="#picks">All picks →</a>
+      </aside>
+    </div>
+  </section>
+
+  <section class="picks band" id="picks" aria-labelledby="picks-heading">
+    <div class="wrap">
+      <div class="picks-head">
+        <div>
+          <span class="eyebrow">Curated X timeline</span>
+          <h2 class="h2" id="picks-heading">Featured Picks <span class="g">from X.</span></h2>
+        </div>
+        <div class="ctrl-right">
+          <label class="search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span class="sr">Search picks</span>
+            <input id="q" type="search" placeholder="Search picks or @handle" />
+          </label>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="pills" id="filters" aria-label="Categories"></div>
+        <span class="mono" id="count" aria-live="polite" style="color:var(--grey)"></span>
+      </div>
+      <p id="status" role="status" class="mono" style="color:var(--grey)">Loading picks…</p>
+      <div class="grid" id="grid"></div>
+    </div>
+  </section>
+
+  <section class="band" id="unit">
+    <div class="wrap unit" style="padding-inline:0">
+      <div>
+        <span class="eyebrow">AI Psychosis · 118 members</span>
+        <h2 class="h2">Tools in the <span class="g">field.</span></h2>
+        <p>We help founders and teams put software to work. Frontr is where our 118-member community tracks the builds on X worth stopping for — real experiments, creative code, hardware, and tools you can open and inspect yourself.</p>
+        <div class="ctas" style="margin-top:24px">
+          <a class="btn btn--line" href="https://tsubuyaki.art/" target="_blank" rel="noopener">Explore the Tsubuyaki archive ↗</a>
+        </div>
+      </div>
+      <div>
+        <div class="community-stat">
+          <b>118</b>
+          <span>members in AI Psychosis spotting, running, and reviewing X builds every week.</span>
+        </div>
+        <div class="steps">
+          <div class="step">
+            <span class="mono">01 · Spot</span>
+            <b>Found on X</b>
+            <p>Someone in the group drops a link to a build, sketch, or repo that actually ships.</p>
+          </div>
+          <div class="step">
+            <span class="mono">02 · Run</span>
+            <b>Tested locally</b>
+            <p>Members pull the code, open the sketch, and check whether it holds up outside the clip.</p>
+          </div>
+          <div class="step">
+            <span class="mono">03 · Keep</span>
+            <b>Logged in the reel</b>
+            <p>Every pick links straight back to the original X post and author — no middleman.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer band">
   <div class="wrap">
     <div class="closer">
       <p class="closer-line"><span class="g">Here's to the crazy ones.</span> The underdogs, the thinkers, the ones who build anyway.</p>
@@ -46,14 +147,35 @@
     </div>
     <div class="foot-top">
       <div>
-        <a class="logo" href="#top" aria-label="Frontr home"><span class="logo-mark" aria-hidden="true"></span>frontr</a>
+        <a class="logo" href="#top"><span class="logo-mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 22V10M12 10 6 4M12 10l6-6M12 10V2M12 10 4 9M12 10l8-1"/></svg></span>frontr</a>
         <p>A place for thinkers, builders and people who ship.</p>
       </div>
-      <div class="foot-col"><a href="#picks">Featured Picks</a></div>
-      <div class="foot-col"><span class="mono">Frontr</span><a href="#unit" data-scroll>About</a><a href="https://frontr.co.uk" target="_blank" rel="noopener">frontr.co.uk</a></div>
+      <div class="foot-col">
+        <span class="mono">Browse</span>
+        <a href="#stage">This week's reel</a>
+        <a href="#picks">Featured Picks</a>
+      </div>
+      <div class="foot-col">
+        <span class="mono">Frontr</span>
+        <a href="#unit">Community</a>
+        <a href="https://frontr.co.uk" target="_blank" rel="noopener">frontr.co.uk</a>
+      </div>
     </div>
-    <div class="foot-bottom"><span class="mono">frontr · UK</span></div>
+    <div class="foot-bottom"><span class="mono">frontr · AI Psychosis</span><span class="mono">118 members · UK</span></div>
   </div>
 </footer>
 
-<script src="reel.js" defer></script></body></html>
+<div class="modal" id="detail" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+  <div class="sheet">
+    <div class="sheet-top">
+      <div class="c-author" id="dHead"></div>
+      <button class="btn btn--line btn--sm" data-close>Close ✕</button>
+    </div>
+    <div class="sheet-stage" id="dStage"></div>
+    <div class="sheet-body" id="dBody"></div>
+  </div>
+</div>
+
+<script src="reel.js" defer></script>
+</body>
+</html>
