@@ -1,4 +1,6 @@
 (() => {
+  const MOUTH_UV = [0.586, 0.488];
+
   function createHeroGL(canvas, bgEl, baseImgEl, reduced) {
     if (reduced || !canvas) return null;
     const gl = canvas.getContext('webgl', { alpha: true, antialias: true, powerPreference: 'high-performance' });
@@ -13,10 +15,13 @@
       varying vec2 v_grad;
       varying float v_depth;
       uniform vec2 u_imgSize;
-      uniform vec2 u_center;
+      uniform vec2 u_mouth;
+      uniform vec2 u_mouthScreen;
       uniform float u_zoom;
+      uniform float u_mouthOpen;
       uniform vec2 u_tilt;
       uniform float u_aspect;
+      uniform float u_imgAspect;
       uniform float u_time;
 
       void main() {
@@ -26,10 +31,26 @@
 
         float breath = sin(u_time * 1.25) * 0.0025;
         float sway = cos(u_time * 0.7) * 0.008;
-        float z = a_depth * 0.14;
 
-        vec2 screenPos = u_center + (a_uv - vec2(0.5, 0.5)) * (u_imgSize * u_zoom);
+        // Continuous seamless mesh deformation for jaw/beard & cup (zero cutout seam)
+        vec2 jd = (a_uv - vec2(u_mouth.x, u_mouth.y + 0.045)) * vec2(u_imgAspect, 1.0);
+        float belowMouth = smoothstep(-0.005, 0.032, a_uv.y - u_mouth.y);
+        float jawWeight = belowMouth * exp(-dot(jd, jd) * 42.0);
+
+        vec2 cd = (a_uv - vec2(0.49, 0.68)) * vec2(u_imgAspect, 1.0);
+        float cupWeight = exp(-dot(cd, cd) * 24.0);
+
+        // Mouth cavity pushes inward in Z as it opens
+        vec2 md = (a_uv - u_mouth) * vec2(u_imgAspect, 1.0);
+        float cavity = exp(-dot(md, md) * 480.0) * u_mouthOpen;
+
+        float z = a_depth * 0.14 + jawWeight * u_mouthOpen * 0.015 - cavity * 0.10;
+
+        vec2 deformedUv = a_uv;
+        vec2 screenPos = u_mouthScreen + (deformedUv - u_mouth) * (u_imgSize * u_zoom);
         screenPos.y += breath * (1.0 - smoothstep(0.25, 0.9, a_uv.y));
+        screenPos.y += (jawWeight * 0.036 + cupWeight * 0.018) * u_mouthOpen * u_zoom;
+
         vec2 ndc = vec2(screenPos.x * 2.0 - 1.0, 1.0 - screenPos.y * 2.0);
 
         float rx = u_tilt.y * 0.09 + sin(u_time * 0.95) * 0.008;
@@ -38,7 +59,7 @@
         float cy = cos(ry), sy = sin(ry);
 
         vec3 p = vec3(ndc.x * u_aspect, ndc.y, z);
-        vec3 pivot = vec3((u_center.x * 2.0 - 1.0) * u_aspect, 1.0 - u_center.y * 2.0, 0.05);
+        vec3 pivot = vec3((u_mouthScreen.x * 2.0 - 1.0) * u_aspect, 1.0 - u_mouthScreen.y * 2.0, 0.05);
         p -= pivot;
         float px1 = p.x * cy + p.z * sy;
         float pz1 = -p.x * sy + p.z * cy;
@@ -56,6 +77,9 @@
       varying vec2 v_grad;
       varying float v_depth;
       uniform sampler2D u_tex;
+      uniform vec2 u_mouth;
+      uniform float u_mouthOpen;
+      uniform float u_pulse;
       uniform vec2 u_tilt;
       uniform float u_imgAspect;
       uniform float u_time;
@@ -64,7 +88,7 @@
         vec4 texel = texture2D(u_tex, clamp(v_uv, 0.0, 1.0));
         float lum = max(texel.r, max(texel.g, texel.b));
 
-        // Soft studio edge feathering so the bust sits naturally in the dark space
+        // Soft studio edge feathering
         float edgeAlpha = smoothstep(0.025, 0.11, lum);
         float bottomFade = smoothstep(0.96, 0.79, v_uv.y);
         float sideFade = smoothstep(0.02, 0.14, v_uv.x) * smoothstep(0.98, 0.88, v_uv.x);
@@ -88,10 +112,21 @@
           col += vec3(0.75, 0.96, 0.96) * sheen * inLens;
         }
 
+        // Natural anatomical mouth opening (dark shadow + subtle teal portal depth inside lips)
+        vec2 md = (v_uv - vec2(u_mouth.x, u_mouth.y + 0.006)) * vec2(u_imgAspect * 0.78, 1.15);
+        float mr = length(md);
+        float openR = 0.008 + u_mouthOpen * 0.022;
+        float cavityMask = smoothstep(openR * 1.35, openR * 0.55, mr) * clamp(u_mouthOpen * 1.25, 0.0, 1.0);
+        if (cavityMask > 0.01) {
+          float core = smoothstep(openR, 0.0, mr);
+          float innerGlow = exp(-mr * 52.0) * (0.16 + u_pulse * 0.45);
+          vec3 mouthCol = vec3(0.02, 0.018, 0.018) + vec3(0.094, 0.768, 0.764) * innerGlow * (1.0 - core * 0.25);
+          col = mix(col, mouthCol, cavityMask * 0.92);
+        }
+
         gl_FragColor = vec4(col, a);
       }`;
 
-    // Atmospheric background quad shader (subtle studio glow + floating dust motes)
     const bgVsSrc = `
       precision mediump float;
       attribute vec2 a_pos;
@@ -115,12 +150,11 @@
 
       void main() {
         vec3 base = u_light > 0.5 ? vec3(0.984, 0.980, 0.969) : vec3(0.031, 0.027, 0.024);
-        vec2 d = (v_pos - vec2(u_center.x + 0.05, u_center.y)) * vec2(u_aspect, 1.0);
+        vec2 d = (v_pos - vec2(u_center.x, u_center.y)) * vec2(u_aspect, 1.0);
         float halo = exp(-dot(d, d) * 3.8);
         vec3 glowCol = u_light > 0.5 ? vec3(0.05, 0.43, 0.43) : vec3(0.094, 0.768, 0.764);
         vec3 col = base + glowCol * halo * (u_light > 0.5 ? 0.05 : 0.085);
 
-        // Soft drifting dust motes in the dark studio space
         for (int i = 0; i < 18; i++) {
           float fi = float(i);
           float rx = hash(vec2(fi, 1.3));
@@ -161,13 +195,11 @@
     const bgProg = link(bgVsSrc, bgFsSrc);
     if (!prog || !bgProg) return null;
 
-    // Background quad
     const quadBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
 
-    // 64x64 relief mesh
-    const GRID = 64;
+    const GRID = 80;
     const verts = (GRID + 1) * (GRID + 1);
     const uvs = new Float32Array(verts * 2);
     const depths = new Float32Array(verts);
@@ -281,8 +313,11 @@
       aDepth: gl.getAttribLocation(prog, 'a_depth'),
       aGrad: gl.getAttribLocation(prog, 'a_grad'),
       imgSize: gl.getUniformLocation(prog, 'u_imgSize'),
-      center: gl.getUniformLocation(prog, 'u_center'),
+      mouth: gl.getUniformLocation(prog, 'u_mouth'),
+      mouthScreen: gl.getUniformLocation(prog, 'u_mouthScreen'),
       zoom: gl.getUniformLocation(prog, 'u_zoom'),
+      mouthOpen: gl.getUniformLocation(prog, 'u_mouthOpen'),
+      pulse: gl.getUniformLocation(prog, 'u_pulse'),
       tilt: gl.getUniformLocation(prog, 'u_tilt'),
       aspect: gl.getUniformLocation(prog, 'u_aspect'),
       imgAspect: gl.getUniformLocation(prog, 'u_imgAspect'),
@@ -317,18 +352,16 @@
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
-        // 1. Studio atmosphere + floating motes
         gl.useProgram(bgProg);
         gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
         gl.enableVertexAttribArray(bgLoc.aPos);
         gl.vertexAttribPointer(bgLoc.aPos, 2, gl.FLOAT, false, 0, 0);
-        gl.uniform2f(bgLoc.center, state.centerX, state.centerY);
+        gl.uniform2f(bgLoc.center, state.mouthX, state.mouthY);
         gl.uniform1f(bgLoc.time, now);
         gl.uniform1f(bgLoc.aspect, aspect);
         gl.uniform1f(bgLoc.light, light);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-        // 2. Unified 3D bust mesh
         gl.useProgram(prog);
         gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
         gl.enableVertexAttribArray(loc.aUv);
@@ -345,8 +378,11 @@
         gl.bindTexture(gl.TEXTURE_2D, tex);
 
         gl.uniform2f(loc.imgSize, state.baseW, state.baseH);
-        gl.uniform2f(loc.center, state.centerX, state.centerY);
+        gl.uniform2f(loc.mouth, MOUTH_UV[0], MOUTH_UV[1]);
+        gl.uniform2f(loc.mouthScreen, state.mouthX, state.mouthY);
         gl.uniform1f(loc.zoom, state.zoom);
+        gl.uniform1f(loc.mouthOpen, state.mouthOpen);
+        gl.uniform1f(loc.pulse, state.pulse);
         gl.uniform2f(loc.tilt, state.tiltX, state.tiltY);
         gl.uniform1f(loc.aspect, aspect);
         gl.uniform1f(loc.imgAspect, state.imgAspect);
@@ -356,5 +392,5 @@
     };
   }
 
-  window.FrontrHeroGL = { createHeroGL };
+  window.FrontrHeroGL = { createHeroGL, MOUTH_UV };
 })();
