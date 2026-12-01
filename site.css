@@ -106,12 +106,15 @@ section[id] { scroll-margin-top: var(--header); }
 
 .bg { position: absolute; inset: 0; pointer-events: none; }
 .bg img {
-  position: absolute; top: 50%; left: 54%; height: 122%; width: auto; max-width: none;
+  position: absolute; top: 50%; left: 43%; height: 96%; width: auto; max-width: none;
   transform: translate(-50%, -50%); will-change: transform;
-  -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 100%);
-          mask-image: radial-gradient(closest-side, #000 62%, transparent 100%);
+  -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
+          mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
 }
-[data-theme="light"] .bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, var(--ground) 0%, var(--ground) 30%, transparent 62%); }
+.bg::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ground) 86%, transparent) 0%, color-mix(in srgb, var(--ground) 35%, transparent) 34%, transparent 56%);
+}
 .bg .credit { position: absolute; left: var(--gutter); bottom: 108px; pointer-events: auto; }
 .credit { padding: 5px 9px; background: rgba(8,7,6,0.82); color: #a8a29e; font-family: var(--mono); font-size: 11px; border-radius: 3px; }
 
