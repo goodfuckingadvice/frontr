@@ -178,6 +178,145 @@
     like?.classList.remove('hit'); void like?.offsetWidth; like?.classList.add('hit');
   };
 
+  /* ── WebGL Statue Hero (zoom into mouth + mouth-opening drink/spawn effect) ── */
+  const MOUTH_UV = [0.585, 0.485];
+
+  function createHeroGL(canvas, bgEl, imgEl) {
+    if (reduced) return null;
+    const gl = canvas.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'high-performance' });
+    if (!gl) return null;
+
+    const vsSrc = `
+      attribute vec2 a_pos;
+      varying vec2 v_uv;
+      void main() {
+        v_uv = vec2(a_pos.x * 0.5 + 0.5, 0.5 - a_pos.y * 0.5);
+        gl_Position = vec4(a_pos, 0.0, 1.0);
+      }`;
+    const fsSrc = `
+      precision mediump float;
+      varying vec2 v_uv;
+      uniform sampler2D u_tex;
+      uniform vec2 u_imgSize;
+      uniform vec2 u_mouth;
+      uniform vec2 u_mouthScreen;
+      uniform float u_zoom;
+      uniform float u_mouthOpen;
+      uniform float u_pulse;
+      uniform vec3 u_ground;
+      uniform float u_isLight;
+
+      void main() {
+        vec2 uv = u_mouth + (v_uv - u_mouthScreen) / (u_imgSize * u_zoom);
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+          gl_FragColor = vec4(u_ground, 1.0);
+          return;
+        }
+
+        // Elliptical mouth region for opening & card-spawn portal
+        vec2 md = (uv - u_mouth) / vec2(0.054, 0.032);
+        float mr = length(md);
+        float falloff = smoothstep(1.45, 0.0, mr);
+        float dy = sign(uv.y - u_mouth.y) * u_mouthOpen * 0.026 * falloff;
+        vec2 sampleUv = clamp(vec2(uv.x, uv.y - dy), 0.0, 1.0);
+
+        vec3 col = texture2D(u_tex, sampleUv).rgb;
+
+        // Inner mouth void + subtle teal rim when a card emerges
+        float voidMask = smoothstep(0.95, 0.22, mr / max(0.001, 0.28 + u_mouthOpen * 0.95));
+        float rim = smoothstep(1.15, 0.72, mr / max(0.001, 0.35 + u_mouthOpen * 0.95)) * (1.0 - voidMask);
+        vec3 voidCol = vec3(0.02, 0.02, 0.02) + vec3(0.09, 0.77, 0.76) * (u_pulse * 0.38 * rim);
+        col = mix(col, voidCol, voidMask * clamp(u_mouthOpen * 1.35, 0.0, 1.0));
+        col += vec3(0.09, 0.77, 0.76) * rim * u_pulse * 0.28;
+
+        // Soft radial mask around the illustration
+        float edge = length((uv - vec2(0.55, 0.50)) * vec2(1.15, 1.05));
+        float mask = smoothstep(0.62, 0.34, edge);
+        col = mix(u_ground, col, u_isLight > 0.5 ? mask : smoothstep(0.85, 0.42, edge));
+
+        gl_FragColor = vec4(col, 1.0);
+      }`;
+
+    const compile = (type, src) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) return null;
+      return s;
+    };
+    const vs = compile(gl.VERTEX_SHADER, vsSrc);
+    const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+    if (!vs || !fs) return null;
+
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+    gl.useProgram(prog);
+
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const aPos = gl.getAttribLocation(prog, 'a_pos');
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+    let ready = false;
+    const upload = () => {
+      if (!imgEl.naturalWidth) return;
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, imgEl);
+      ready = true;
+      bgEl.classList.add('gl-ready');
+    };
+    if (imgEl.complete && imgEl.naturalWidth) upload();
+    else imgEl.addEventListener('load', upload, { once: true });
+
+    const loc = {
+      imgSize: gl.getUniformLocation(prog, 'u_imgSize'),
+      mouth: gl.getUniformLocation(prog, 'u_mouth'),
+      mouthScreen: gl.getUniformLocation(prog, 'u_mouthScreen'),
+      zoom: gl.getUniformLocation(prog, 'u_zoom'),
+      mouthOpen: gl.getUniformLocation(prog, 'u_mouthOpen'),
+      pulse: gl.getUniformLocation(prog, 'u_pulse'),
+      ground: gl.getUniformLocation(prog, 'u_ground'),
+      isLight: gl.getUniformLocation(prog, 'u_isLight'),
+    };
+    gl.uniform2f(loc.mouth, MOUTH_UV[0], MOUTH_UV[1]);
+
+    return {
+      isReady: () => ready,
+      render(state) {
+        if (!ready) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+        const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+          gl.viewport(0, 0, w, h);
+        }
+        const light = document.documentElement.dataset.theme === 'light';
+        gl.uniform2f(loc.imgSize, state.baseW, state.baseH);
+        gl.uniform2f(loc.mouthScreen, state.mouthX, state.mouthY);
+        gl.uniform1f(loc.zoom, state.zoom);
+        gl.uniform1f(loc.mouthOpen, state.mouthOpen);
+        gl.uniform1f(loc.pulse, state.pulse);
+        gl.uniform3f(loc.ground, light ? 251 / 255 : 8 / 255, light ? 250 / 255 : 7 / 255, light ? 247 / 255 : 6 / 255);
+        gl.uniform1f(loc.isLight, light ? 1.0 : 0.0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      },
+    };
+  }
+
   let heroPosts = [];
   function initHeroDeck(posts) {
     heroPosts = posts;
@@ -186,7 +325,10 @@
     const deck = document.getElementById('deck');
     const segsEl = document.getElementById('segs');
     const nowEl = document.getElementById('now');
-    const bgImg = stage.querySelector('.bg img');
+    const bgEl = stage.querySelector('.bg');
+    const bgImg = bgEl.querySelector('img');
+    const heroGl = createHeroGL(document.getElementById('heroGl'), bgEl, bgImg);
+    const stageFade = document.getElementById('stageFade');
 
     segsEl.innerHTML = posts.map(() => '<span><b></b></span>').join('');
     const segFills = [...segsEl.querySelectorAll('b')];
@@ -215,8 +357,9 @@
       return `<span class="ava">${esc(m.ini)}</span><span class="t"><strong>${esc(m.name)}</strong> · ${esc(posts[i].tag || 'X build')}</span>`;
     };
 
-    let last = -1, shown = -1;
+    let shown = -1;
     let px = 0, py = 0, tx = 0, ty = 0;
+    let mouthPulse = 0;
     if (finePointer && !reduced) {
       addEventListener('pointermove', (e) => { tx = e.clientX / innerWidth - 0.5; ty = e.clientY / innerHeight - 0.5; });
     }
@@ -224,51 +367,110 @@
     const tick = () => {
       const r = stage.getBoundingClientRect();
       if (r.bottom >= 0 && r.top <= innerHeight) {
+        const pin = stage.querySelector('.stage__pin');
+        const pinW = pin.clientWidth || innerWidth;
+        const pinH = pin.clientHeight || (innerHeight - 64);
         const avail = innerHeight - 64;
         const p = clamp((64 - r.top) / Math.max(1, r.height - avail));
-        px = lerp(px, tx, 0.06); py = lerp(py, ty, 0.06);
-        const zoom = lerp(1, 1.12, smooth(p));
-        bgImg.style.transform = `translate(calc(-50% + ${-px * 18}px), calc(-50% + ${-py * 12 - p * 30}px)) scale(${zoom})`;
+        const mobile = innerWidth <= 860;
 
-        if (Math.abs(p - last) >= 0.00005) {
-          last = p;
-          const q = range(p, 0.02, 0.97) * N;
-          const mobile = innerWidth <= 860;
+        px = lerp(px, tx, 0.06);
+        py = lerp(py, ty, 0.06);
+        mouthPulse = Math.max(0, mouthPulse * 0.92 - 0.004);
 
-          cards.forEach((el, i) => {
-            const d = i - q;
-            let o = 1, z;
-            if (d < 0) {
-              const t = easeOutCubic(clamp(-d));
-              const dir = i % 2 ? 1 : -1;
-              o = 1 - range(-d, mobile ? 0.35 : 0.55, 1); z = 200 + i;
-              el.style.transform = mobile
-                ? `translate3d(${dir * t * 115}%, ${-t * 10}%, 0) rotate(${dir * 10 * t}deg)`
-                : `translate3d(${dir * t * 6}%, ${-t * 115}%, 0) rotate(${dir * 7 * t}deg)`;
+        const imgAspect = bgImg.naturalWidth && bgImg.naturalHeight ? bgImg.naturalWidth / bgImg.naturalHeight : 4 / 3;
+        const canvasAspect = pinW / Math.max(1, pinH);
+        const baseH = mobile ? 0.56 : 0.96;
+        const baseW = baseH * (imgAspect / canvasAspect);
+        const restCx = mobile ? 0.44 : 0.43;
+        const restCy = mobile ? 0.36 : 0.50;
+        const mouthRestX = restCx + (MOUTH_UV[0] - 0.5) * baseW;
+        const mouthRestY = restCy + (MOUTH_UV[1] - 0.5) * baseH;
+
+        const focus = smooth(range(p, 0.06, 0.85));
+        const zoom = lerp(1.0, mobile ? 1.95 : 2.65, smooth(range(p, 0.04, 0.96)));
+        const focusX = mobile ? 0.50 : 0.46;
+        const focusY = mobile ? 0.32 : 0.47;
+        const mouthX = lerp(mouthRestX, focusX, focus) - px * 0.012;
+        const mouthY = lerp(mouthRestY, focusY, focus) - py * 0.010;
+        const mouthOpen = clamp(smooth(range(p, 0.04, 0.45)) * 0.65 + mouthPulse * 0.55 + smooth(range(p, 0.82, 1.0)) * 0.6, 0, 1.25);
+
+        if (heroGl && heroGl.isReady()) {
+          heroGl.render({ baseW, baseH, mouthX, mouthY, zoom, mouthOpen, pulse: mouthPulse });
+        } else {
+          bgImg.style.transform = `translate(calc(-50% + ${-px * 18}px), calc(-50% + ${-py * 12 - p * 30}px)) scale(${zoom})`;
+        }
+
+        if (stageFade) {
+          stageFade.style.opacity = String(smooth(range(p, 0.88, 1.0)));
+        }
+
+        // Compute mouth offset relative to deck center so cards emerge directly out of his mouth
+        const deckRect = deck.getBoundingClientRect();
+        const pinRect = pin.getBoundingClientRect();
+        const mouthPxX = pinRect.left + mouthX * pinW;
+        const mouthPxY = pinRect.top + mouthY * pinH;
+        const deckCx = deckRect.left + deckRect.width * 0.5;
+        const deckCy = deckRect.top + deckRect.height * 0.5;
+        const fromMouthX = mouthPxX - deckCx;
+        const fromMouthY = mouthPxY - deckCy;
+
+        const q = range(p, 0.02, 0.92) * N;
+        cards.forEach((el, i) => {
+          const d = i - q;
+          let o = 0, z = 100 - i, txPx = 0, tyPx = 0, sc = 1, rot = 0;
+
+          if (d > 0 && d <= 1.25) {
+            // Emerging out of the statue's mouth into the showcase slot
+            const t = smooth(clamp(1.0 - d / 1.25));
+            const arc = Math.sin(t * Math.PI) * (mobile ? -18 : -28);
+            txPx = lerp(fromMouthX, 0, t);
+            tyPx = lerp(fromMouthY, 0, t) + arc;
+            sc = lerp(0.08, 1.0, easeOutCubic(t));
+            rot = lerp((i % 2 ? 9 : -9), 0, t);
+            o = smooth(range(t, 0.04, 0.42));
+            z = 120 + (N - i);
+          } else if (d <= 0 && d > -1.75) {
+            // Drifting forward/aside after emerging so 2-3 cards stay visible in flow
+            const t = easeOutCubic(clamp(-d / 1.75));
+            const dir = i % 2 ? 1 : -1;
+            o = 1 - range(-d, mobile ? 0.55 : 0.75, 1.75);
+            z = 200 + i;
+            if (mobile) {
+              txPx = dir * t * deckRect.width * 1.1;
+              tyPx = -t * 28;
+              rot = dir * 8 * t;
             } else {
-              const k = Math.min(d, 4);
-              const s = 1 - k * 0.05;
-              const y = k * 18;
-              const rot = ((i % 3) - 1) * 2.2 * Math.min(d, 1);
-              o = d > 3.6 ? 0 : 1 - Math.max(0, k - 2) * 0.35; z = 100 - i;
-              el.style.transform = `translate3d(0, ${y}px, 0) scale(${s}) rotate(${rot}deg)`;
+              txPx = dir * t * 36;
+              tyPx = -t * deckRect.height * 1.05;
+              rot = dir * 6 * t;
             }
-            el.style.opacity = String(o);
-            el.style.zIndex = String(z);
-            const top = d >= -0.5 && d < 0.5;
-            el.setAttribute('aria-hidden', top ? 'false' : 'true');
-            el.inert = !top;
-          });
-
-          segFills.forEach((b, i) => { b.style.transform = `scaleX(${clamp(q - i)})`; });
-          const top = Math.min(N, Math.floor(q + 0.5));
-          if (top !== shown) {
-            const first = shown === -1;
-            shown = top;
-            if (first || reduced) nowEl.innerHTML = nowHTML(top);
-            else { nowEl.classList.add('swap'); setTimeout(() => { nowEl.innerHTML = nowHTML(shown); nowEl.classList.remove('swap'); }, 180); }
-            if (top < N) setTimeout(() => celebrate(cards[top], Number(posts[top].likes || 500)), first ? 450 : 120);
+            sc = lerp(1.0, 0.88, t);
+          } else if (d > 1.25 && d <= 2.2) {
+            // Next card waiting right inside the mouth
+            o = 0;
+            txPx = fromMouthX;
+            tyPx = fromMouthY;
+            sc = 0.06;
           }
+
+          el.style.transform = `translate3d(${txPx.toFixed(1)}px, ${tyPx.toFixed(1)}px, 0) scale(${sc.toFixed(3)}) rotate(${rot.toFixed(2)}deg)`;
+          el.style.opacity = String(o);
+          el.style.zIndex = String(z);
+          const top = d >= -0.45 && d < 0.55;
+          el.setAttribute('aria-hidden', top ? 'false' : 'true');
+          el.inert = !top;
+        });
+
+        segFills.forEach((b, i) => { b.style.transform = `scaleX(${clamp(q - i)})`; });
+        const top = Math.min(N, Math.floor(q + 0.5));
+        if (top !== shown) {
+          const first = shown === -1;
+          shown = top;
+          if (!first) mouthPulse = 1.0;
+          if (first || reduced) nowEl.innerHTML = nowHTML(top);
+          else { nowEl.classList.add('swap'); setTimeout(() => { nowEl.innerHTML = nowHTML(shown); nowEl.classList.remove('swap'); }, 180); }
+          if (top < N) setTimeout(() => celebrate(cards[top], Number(posts[top].likes || 500)), first ? 450 : 120);
         }
       }
       requestAnimationFrame(tick);

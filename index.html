@@ -35,8 +35,10 @@
   <section class="stage" id="stage" aria-label="This week's reel">
     <div class="stage__pin">
       <div class="bg">
+        <canvas class="hero-gl" id="heroGl" aria-hidden="true"></canvas>
         <img src="media/hero-statue.jpg" alt="" fetchpriority="high" />
       </div>
+      <div class="stage__fade" id="stageFade" aria-hidden="true"></div>
       <div class="stage__grid wrap">
         <div class="copy">
           <span class="eyebrow">This week on X · picked by 118 members</span>
@@ -48,11 +50,6 @@
           <div class="story" aria-hidden="true">
             <div class="segs" id="segs"></div>
             <div class="now" id="now"></div>
-          </div>
-          <p class="sub">The people who live by that ship on X first. Scroll through the ten builds our community stopped for, or jump straight to all fifty picks.</p>
-          <div class="ctas hero-ctas">
-            <a class="btn btn--fill" href="#picks">Featured Picks <span aria-hidden="true">↓</span></a>
-            <a class="btn btn--line" href="#unit">Meet the community</a>
           </div>
         </div>
         <div class="deck-col">
